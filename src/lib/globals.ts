@@ -4,7 +4,8 @@
 // ({0x76 id, 0x77 value}) and 0x19 {0x76 id, 0x77 value} writes one (tonepush, crmne/tonepush, MIT).
 // The value must keep the type the unit holds (bool, int or float32), or it answers -3.
 // Names: the firmware's own label table ('Page\nName' char[27] per ID at 0x28e26498 in 3.80,
-// located by HXtra's tools/patch_menu.py), read from a stock 3.80 image. IDs 137 and up answer -3.
+// located by HXtra's tools/patch_menu.py), read from a stock 3.80 image. 137..149 answer -3; 192..203
+// are the Global EQ and 204 on HXtra's virtual settings (docs/hx-edit-protocol.md).
 // Value labels are not in that table; only the ones we are sure of get labels here, the rest
 // show the raw value with an editor of its type.
 

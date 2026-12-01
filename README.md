@@ -66,6 +66,16 @@ Use Chrome ou Edge no desktop (WebUSB). Feche o HX Edit antes de conectar: só u
 | `src/lib/input.ts` | eventos de UI de 8 bytes para footswitches, knobs e botões |
 | `src/lib/demo.ts` | pedaleira simulada |
 
+## Testes
+
+```bash
+npm test
+```
+
+Roda sem pedaleira: uma HX Stomp falsa no nível da USB ([src/lib/__tests__/fakeUnit.ts](src/lib/__tests__/fakeUnit.ts)) fala o mesmo transporte da de verdade e responde cada comando como a pedaleira respondeu nos testes, recusando o que ela recusa. Os testes cobrem o serviço inteiro (conexão, presets, blocos e knobs, biblioteca e IRs, footswitches, controladores, globais) e a própria bateria abaixo.
+
+Na pedaleira, o botão **Testes** roda uma bateria no aparelho conectado ([src/lib/hwtest.ts](src/lib/hwtest.ts)). As leituras não mudam nada. Os testes de gravação são opcionais e só usam as áreas de teste: o preset 16 (no edit buffer, descartado no fim), o preset 126 (gravado com os próprios bytes e conferido byte a byte) e o slot de IR 3. Só rodam se essas áreas estiverem vazias e se nada estiver por salvar; no fim, a pedaleira volta ao preset em que estava. Primeira rodada numa HX Stomp com HXtra (2026-12-01): 16 de 16.
+
 ## Licença
 
 GPL-3.0 (veja [LICENSE](LICENSE)), a mesma do HXtra, de onde vem parte do protocolo. Não usa código da Line 6; o catálogo de modelos é lido do HX Edit instalado na sua máquina e não vai no repositório.

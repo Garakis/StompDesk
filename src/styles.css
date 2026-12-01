@@ -205,3 +205,14 @@ button.primary.slim { padding: 6px 14px; }
 .fav-row { display: flex; gap: 4px; align-items: stretch; }
 .fav-row > button:first-child { flex: 1; }
 .fav-actions { display: flex; gap: 6px; }
+
+/* Hardware test battery */
+.modal.hwtests { width: min(820px, 94vw); max-height: 88vh; display: flex; flex-direction: column; gap: 10px; }
+.hwtests-bar { display: flex; gap: 12px; align-items: center; }
+.hwtests-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.hwtests-list li { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.hw-icon { font-weight: 700; text-align: center; }
+.hw-pass .hw-icon { color: #34c759; }
+.hw-fail .hw-icon { color: #ff453a; }
+.hw-running .hw-icon { color: #ffd60a; }
+.hw-detail { grid-column: 2 / 4; }

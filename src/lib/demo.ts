@@ -20,7 +20,7 @@ function block(model: number, kind: number, params: MP[], on = true): MP {
 }
 const empty = (): MP => new Map<MP, MP>([[19, EMPTY_TYPE], [20, null]])
 
-function makeBlob(seed: number): Uint8Array {
+export function makeBlob(seed: number): Uint8Array {
   const list: MP[] = Array.from({ length: 20 }, empty)
   const f = (x: number) => new F32(Math.round(x * 100) / 100)
   // real model numbers (Helix.sym index) with as many knobs as the unit stores for them

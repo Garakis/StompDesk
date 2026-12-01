@@ -8,6 +8,7 @@ import { parseWav, prepareIR, IR_RATE } from './lib/wav'
 import type { Footswitch, IrInfo } from './lib/device'
 import { Footswitches } from './components/Footswitches'
 import { GlobalSettings } from './components/GlobalSettings'
+import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
 import {
@@ -367,6 +368,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   // Restore: pick a backup file, choose presets, write them back (librarian 0x08) and check each.
   const restoreInput = useRef<HTMLInputElement>(null)
   const [globalsOpen, setGlobalsOpen] = useState(false)
+  const [testsOpen, setTestsOpen] = useState(false)
   const [restoring, setRestoring] = useState<Backup | null>(null)
   const pickBackup = async (f: File | undefined) => {
     if (!f) return
@@ -556,6 +558,8 @@ function Editor({ dev }: { dev: HxDevice }) {
               title="Escolhe um backup do StompDesk e grava os presets de volta nos slots.">Restaurar…</button>
             <button className="ghost" disabled={!!busy} onClick={() => setGlobalsOpen(true)}
               title="Configurações globais da pedaleira (Global Settings)">Globais</button>
+            {!demo && <button className="ghost" disabled={!!busy || cur?.modified} onClick={() => setTestsOpen(true)}
+              title={cur?.modified ? 'Salve ou descarte a edição antes: os testes trocam de preset' : 'Bateria de testes na pedaleira'}>Testes</button>}
             <input ref={restoreInput} type="file" accept=".json,application/json" hidden
               onChange={e => { pickBackup(e.target.files?.[0]); e.target.value = '' }} />
             <button className="primary slim" disabled={!cur || !!busy} onClick={() => setSaving(true)}>Salvar</button>
@@ -581,6 +585,8 @@ function Editor({ dev }: { dev: HxDevice }) {
           {midiErr && <span className="err small">{midiErr}</span>}
         </div>
         {globalsOpen && <GlobalSettings dev={dev} onClose={() => setGlobalsOpen(false)} />}
+        {testsOpen && <HardwareTests dev={dev} onClose={() => setTestsOpen(false)}
+          onDone={() => task('Recarregando…', async () => { await reload(); if (cur) setList(await dev.presetList(cur.setlist)); loadIrs() })} />}
         {restoring && cur && (
           <RestoreDialog backup={restoring} current={list} device={dev.label} setlist={cur.setlist} label={presetLabel}
             onCancel={() => setRestoring(null)} onRestore={(idx, safety) => doRestore(restoring, idx, safety)} />
