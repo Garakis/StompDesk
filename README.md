@@ -1,0 +1,71 @@
+# StompDesk
+
+Editor no navegador para a Line 6 HX Stomp / HX Stomp XL, feito em React + TypeScript, conversando com a pedaleira por **WebUSB** no mesmo canal que o editor oficial usa. Construído em cima do protocolo mapeado pelo [HXtra](https://github.com/wisemandenny/hxtra) (GPL-3.0); por isso este projeto também é GPL-3.0.
+
+## O que faz
+
+- Lista os presets do setlist atual e troca de preset (`0x14`, librarian `0x01`).
+- Lê o edit buffer (`0x16`) e mostra a cadeia: caminho A e B, 8 posições compartilhadas.
+- Liga/desliga blocos, mexe nos parâmetros e remove blocos; as edições vão para o edit buffer (`0x15`) com debounce de 350 ms.
+- Move blocos arrastando (`0x2b`).
+- Troca o modelo de um bloco e adiciona blocos em posições vazias, com um navegador de modelos por categoria (`0x28`); liga e desliga ao vivo (`0x29`).
+- Footswitches FS1 a FS5: nome, cor do LED, latching ou momentâneo, e o que cada um liga e desliga; no painel do bloco, um seletor põe o bypass do bloco num footswitch (`0x21`, `0x38` a `0x3e`).
+- Controladores: cada knob tem um botão para pô-lo sob EXP 1 e 2, FS1 a FS5, MIDI CC ou Snapshots, com mínimo, máximo e número do CC (`0x25`, `0x40` a `0x42`). As atribuições são lidas da tabela do próprio preset. Os comandos vão um de cada vez, espaçados: mandados em sequência rápida, congelaram a pedaleira num teste.
+- Amp+cab num bloco só: o seletor cria o amp com o cab sugerido pelo HX Edit, e o painel do bloco mostra os knobs do cab, troca e remove o cab. Os ajustes do amp sobrevivem à troca de cab (a pedaleira zera, o app devolve).
+- Backup do setlist inteiro num arquivo: cada preset como está gravado na pedaleira (`0x04` do librarian) e a lista de IRs (`0x0d`). Só lê, não muda nada na pedaleira.
+- IRs: lista, envia um `.wav` (converte para 48 kHz e corta em 2048 amostras quando precisa), renomeia e apaga (`0x09`, `0x0a`, `0x0f` do librarian). O envio só termina quando a lista da pedaleira mostra o IR novo.
+- Restaura um backup (`0x08` do librarian): você escolhe quais presets voltam, o app pode baixar antes um backup do estado atual, e cada slot é lido de volta e conferido byte a byte.
+- Blocos favoritos: no painel de um bloco, "★ Favoritar" guarda o modelo (e o cab, num amp+cab), os knobs como estão e se está ligado. Ficam neste navegador; dá para exportar e importar num arquivo. Ao clicar numa posição vazia, o grupo "★ Favoritos" do seletor insere o bloco: a pedaleira cria com os valores padrão (`0x28`) e o app manda de volta cada knob diferente (`0x1e`). Atribuições de controlador não vão junto.
+- Global Settings (`0x18`/`0x19`): lê as configurações globais da pedaleira por página (Ins/Outs, MIDI/Tempo, Footswitches, EXP Pedals, Preferences, Displays, Variax), com os nomes da tela da pedaleira, e grava cada mudança na hora, no tipo que a pedaleira espera. Onde o app não sabe o que um número significa, mostra o número.
+- Fica ouvindo o serviço de notificações: o que você muda na pedaleira aparece aqui.
+- **Com firmware HXtra:**
+  - espelho da tela ao vivo, com os LEDs dos footswitches (`0x52`, build com `HX_SCREEN_MIRROR=1`);
+  - footswitches, knobs e botões da pedaleira clicáveis (`0x51`, build com `HX_USB_INPUT=1`).
+  - snapshots 1 a 6 (HXtra "More snapshots") pelo MIDI CC 69 na porta USB-MIDI da própria pedaleira, via Web MIDI (botão "4 a 6 via MIDI"). Testado numa HX Stomp: a pedaleira troca e marca o preset como alterado. Pela USB ela informa só a posição dentro do banco (4 aparece como 1), então o app sabe o banco pelo que ele mesmo mandou; uma troca de banco feita no footswitch não aparece aqui.
+  O app detecta sozinho se esses comandos existem; num firmware stock esses painéis somem.
+- Nomes reais dos modelos e dos parâmetros, com faixa e unidade, lidos do HX Edit instalado na sua máquina (veja abaixo).
+- Salvar na memória da pedaleira (0x47), trocar de snapshot (0x58) e mexer num knob ao vivo (0x1e): mapeados do HX Edit e testados numa HX Stomp.
+- Modo demo, que simula uma pedaleira para testar sem hardware.
+
+O mapa completo dos comandos, tirado do binário do HX Edit 3.82, está em [docs/hx-edit-protocol.md](docs/hx-edit-protocol.md).
+
+## O que não faz (ainda)
+
+- Knobs inteiros e liga/desliga ainda não foram testados no 0x1e; por enquanto vão pelo edit buffer inteiro.
+
+## Catálogo de modelos
+
+Os nomes e definições são dados da Line 6 e **não vêm neste repositório**. O app lê do HX Edit instalado:
+
+- Rodando local: `node scripts/import-catalog.mjs` gera `public/catalog.local.json` (no `.gitignore`), e o app carrega sozinho.
+- Ou, na tela do editor, "Carregar do HX Edit…" e escolha a pasta `HX Edit.app/Contents/Resources`.
+
+## Aba em segundo plano
+
+O heartbeat que mantém a conexão (a pedaleira derruba o stream depois de uns 4 s sem ele) vem de um worker, porque o Chrome segura os timers de uma aba escondida. Teste em 2026-12-01, HX Stomp conectada, aba escondida por 400 s: o maior intervalo do heartbeat foi 260 ms e a conexão continuou de pé. No mesmo teste, um timer comum da página foi atrasado para 1 vez por segundo (o mínimo do Chrome para abas escondidas), mas não chegou ao limite de 1 vez por minuto que o Chrome aplica depois de 5 minutos. Ou seja: o teste prova que a conexão aguenta, não que o worker tenha sido indispensável nesse caso.
+
+## Rodar
+
+```bash
+npm install
+npm run dev     # http://localhost:5199
+npm test
+```
+
+Use Chrome ou Edge no desktop (WebUSB). Feche o HX Edit antes de conectar: só um programa por vez segura a interface USB. WebUSB só funciona em `localhost` ou HTTPS.
+
+## Estrutura
+
+| Arquivo | Papel |
+|---|---|
+| `src/lib/usb.ts` | transporte WebUSB: cabeçalhos, streams com seq/janela/heartbeat, roteamento entre streams |
+| `src/lib/device.ts` | serviços editor/librarian/notify, requisições MessagePack, detecção de recursos HXtra |
+| `src/lib/msgpack.ts` | codec que preserva chaves inteiras, str vs bin e float32 |
+| `src/lib/preset.ts` | blob `l6-helix`: tabela de offsets, seções copiadas byte a byte quando não mudam |
+| `src/lib/mirror.ts` | decodificação dos frames RLE (RGB565, coluna a coluna, de baixo para cima) |
+| `src/lib/input.ts` | eventos de UI de 8 bytes para footswitches, knobs e botões |
+| `src/lib/demo.ts` | pedaleira simulada |
+
+## Licença
+
+GPL-3.0 (veja [LICENSE](LICENSE)), a mesma do HXtra, de onde vem parte do protocolo. Não usa código da Line 6; o catálogo de modelos é lido do HX Edit instalado na sua máquina e não vai no repositório.

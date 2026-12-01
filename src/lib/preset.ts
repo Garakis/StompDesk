@@ -1,0 +1,228 @@
+// The l6-helix preset blob: fixstr magic, a str16 table of 12 u32 LE offsets, then one
+// MessagePack map of sections. Port of decode_preset / raw_sections / encode_preset in
+// HXtra's tools/hx_ctl.py (GPL-3.0). Unchanged sections are copied byte for byte, because
+// the unit writes some ints wider than MessagePack needs.
+
+import { Reader, Str, encode, same, clone, get, num, F32, F64, type MP } from './msgpack'
+
+const SECTION_ORDER = [0, 1, 3, 4, 2, 5, 6, 7, 10]
+export const PATH_A_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8]
+export const PATH_B_SLOTS = [11, 12, 13, 14, 15, 16, 17, 18]
+export const EMPTY_TYPE = 8
+export const BLOCK_TYPE = 6
+
+export interface Preset {
+  magic: MP
+  sections: Map<MP, MP>
+  raw: Map<MP, { value: MP; bytes: Uint8Array }>
+}
+
+export function decodePreset(blob: Uint8Array): Preset {
+  const r = new Reader(blob)
+  const magic = r.read()
+  r.read()                                   // offset table: recomputed on encode
+  const at = r.pos
+  if ((blob[at] & 0xf0) !== 0x80) throw new Error('mapa do preset não é um fixmap')
+  const n = blob[at] & 0x0f
+  r.pos = at + 1
+  const sections = new Map<MP, MP>()
+  const raw = new Map<MP, { value: MP; bytes: Uint8Array }>()
+  for (let i = 0; i < n; i++) {
+    const k = r.read()
+    const a = r.pos
+    const v = r.read()
+    sections.set(k, v)
+    raw.set(k, { value: clone(v), bytes: blob.slice(a, r.pos) })
+  }
+  if (!(magic instanceof Str) || !magic.text.startsWith('l6-helix')) throw new Error('não é um preset l6-helix')
+  if (r.pos !== blob.length) throw new Error('bytes sobrando depois do mapa do preset')
+  return { magic, sections, raw }
+}
+
+export function encodePreset(p: Preset): Uint8Array {
+  const head = encode(p.magic)
+  const tableLen = 48
+  const tableHdr = new Uint8Array([0xda, 0, tableLen])     // str16, as the unit writes it
+  const mapOff = head.length + tableHdr.length + tableLen
+  if (p.sections.size > 15) throw new Error('seções demais')
+  const parts: Uint8Array[] = [new Uint8Array([0x80 | p.sections.size])]
+  let len = 1
+  const offs = new Map<number, number>()
+  for (const [k, v] of p.sections) {
+    offs.set(num(k)!, mapOff + len)
+    const r = p.raw.get(k)
+    const vb = r && same(r.value, v) ? r.bytes : encode(v)
+    const kb = encode(k)
+    parts.push(kb, vb)
+    len += kb.length + vb.length
+  }
+  const end = mapOff + len
+  const wordsList = [mapOff, ...SECTION_ORDER.map(k => offs.get(k) ?? end), end, end]
+  const table = new Uint8Array(48)
+  const dv = new DataView(table.buffer)
+  wordsList.forEach((w, i) => dv.setUint32(4 * i, w, true))
+  const out = new Uint8Array(mapOff + len)
+  out.set(head, 0); out.set(tableHdr, head.length); out.set(table, head.length + 3)
+  let o = mapOff
+  for (const b of parts) { out.set(b, o); o += b.length }
+  return out
+}
+
+export function blockList(p: Preset): MP[] {
+  const s0 = p.sections.get(0)
+  const list = s0 instanceof Map ? s0.get(22) : undefined
+  if (!Array.isArray(list)) throw new Error('preset sem lista de blocos (seção 0, chave 22)')
+  return list
+}
+
+export type ParamValue = number | boolean | F32 | F64
+
+export interface Block {
+  index: number            // position in preset[0][22]
+  path: 0 | 1
+  slot: number             // 0..7
+  empty: boolean
+  modelId?: number
+  cabId?: number
+  /** Amp+cab in one block (descriptor key 23): the cab's knobs are in body[12]. */
+  paired?: boolean
+  kind?: number
+  enabled?: boolean
+  params: MP[]
+  cabParams: MP[]
+}
+
+export function readBlocks(p: Preset): Block[] {
+  const list = blockList(p)
+  const out: Block[] = []
+  for (const [path, idxs] of [[0, PATH_A_SLOTS], [1, PATH_B_SLOTS]] as const) {
+    idxs.forEach((i, slot) => {
+      const e = list[i]
+      const type = get(e, 19)
+      const body = get(e, 20)
+      if (type === EMPTY_TYPE || !(body instanceof Map)) {
+        out.push({ index: i, path, slot, empty: true, params: [], cabParams: [] })
+        return
+      }
+      const m = body.get(24)
+      const vals = get(body.get(11) ?? null, 4)
+      const cabVals = get(body.get(12) ?? null, 4)
+      out.push({
+        index: i, path, slot, empty: false,
+        modelId: num(get(m, 25)),
+        cabId: num(get(m, 26)),
+        paired: get(m, 23) === true,
+        kind: num(body.get(9)),
+        enabled: body.get(10) === true,
+        params: Array.isArray(vals) ? vals : [],
+        cabParams: Array.isArray(cabVals) ? cabVals : [],
+      })
+    })
+  }
+  return out
+}
+
+/** Whether path B is in use: any block there. */
+export function hasPathB(blocks: Block[]) {
+  return blocks.some(b => b.path === 1 && !b.empty)
+}
+
+function body(p: Preset, index: number): Map<MP, MP> {
+  const e = blockList(p)[index]
+  const b = get(e, 20)
+  if (!(b instanceof Map)) throw new Error('slot vazio')
+  return b
+}
+
+export function setEnabled(p: Preset, index: number, on: boolean) {
+  body(p, index).set(10, on)
+}
+
+/** Set one knob, keeping the value's MessagePack type: the unit drops a block whose knob changes type. */
+export function setParam(p: Preset, index: number, k: number, value: number | boolean, sub: 0 | 1 = 0) {
+  const vals = get(body(p, index).get(sub === 1 ? 12 : 11) ?? null, 4)
+  if (!Array.isArray(vals) || k >= vals.length) throw new Error('parâmetro inexistente')
+  vals[k] = typedParam(vals[k], value)
+}
+
+export function clearSlot(p: Preset, index: number) {
+  blockList(p)[index] = new Map<MP, MP>([[19, EMPTY_TYPE], [20, null]])
+}
+
+/** Copy a block into an empty slot (same path or the other). The HX Stomp's two paths share 8 positions. */
+export function copyBlock(p: Preset, from: number, to: number) {
+  const list = blockList(p)
+  list[to] = clone(list[from])
+}
+
+export function slotFree(blocks: Block[], path: 0 | 1, slot: number) {
+  const other = blocks.find(b => b.path !== path && b.slot === slot)
+  return !other || other.empty
+}
+
+export function paramKind(v: MP): 'float' | 'int' | 'bool' | 'other' {
+  if (v instanceof F32 || v instanceof F64) return 'float'
+  if (typeof v === 'boolean') return 'bool'
+  if (typeof v === 'number' || typeof v === 'bigint') return 'int'
+  return 'other'
+}
+
+export function paramNumber(v: MP): number {
+  if (v instanceof F32 || v instanceof F64) return v.value
+  if (typeof v === 'boolean') return v ? 1 : 0
+  return num(v) ?? 0
+}
+
+/** A knob's new value with the MessagePack type the unit already stores for it. */
+export function typedParam(old: MP, value: number | boolean): MP {
+  if (old instanceof F32) return new F32(Number(value))
+  if (old instanceof F64) return new F64(Number(value))
+  if (typeof old === 'boolean') return Boolean(value)
+  return Math.round(Number(value))
+}
+
+/** Put a slot entry ({19, 20}) the unit answered with into the preset. */
+export function putEntry(p: Preset, index: number, entry: MP) {
+  blockList(p)[index] = entry
+}
+
+/** Controller sources on an HX Stomp, by the ordinal the preset and command 0x25 use (tonepush, checked here). */
+export const CONTROL_SOURCES = ['Nenhum', 'EXP 1', 'EXP 2', 'FS1', 'FS2', 'FS3', 'FS4', 'FS5', 'MIDI CC', 'Snapshots']
+export const SRC_MIDI = 8
+
+export interface ControllerAssignment {
+  source: number
+  block: number
+  sub: number          // 0 the model, 1 the cab of an amp+cab block
+  param: number
+  min: MP
+  max: MP
+  cc?: number          // under MIDI CC, key 1 is the CC number
+  setting: boolean     // key 41: a model setting (a cab's Mic), not a parameter
+}
+
+/**
+ * The parameter assignments: top-level section 4 is an array indexed by source, each a list of
+ * {0: place, 1: {0 source, 1 kind or CC, 2 min, 3 max, 5 block, 6 {28 sub, 29 parameter, 41 setting}}}.
+ * Inside 6 the parameter is key 29 and the sub-address 28, the other way round from the request.
+ * Bypasses an expression pedal drives (key 6 absent) are left out.
+ */
+export function readControllers(p: Preset): ControllerAssignment[] {
+  const t = p.sections.get(4)
+  const out: ControllerAssignment[] = []
+  if (!Array.isArray(t)) return out
+  t.forEach((list, source) => {
+    if (!Array.isArray(list)) return
+    for (const it of list) {
+      const a = get(it, 1)
+      const tgt = get(a ?? null, 6)
+      if (!(a instanceof Map) || !(tgt instanceof Map)) continue
+      out.push({
+        source, block: num(a.get(5)) ?? -1, sub: num(tgt.get(28)) ?? 0, param: num(tgt.get(29)) ?? 0,
+        min: a.get(2) ?? null, max: a.get(3) ?? null,
+        cc: source === SRC_MIDI ? num(a.get(1)) : undefined, setting: tgt.get(41) === true,
+      })
+    }
+  })
+  return out
+}
