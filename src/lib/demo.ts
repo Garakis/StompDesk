@@ -3,7 +3,7 @@
 // runs and literals, and UI events that move a cursor on its fake screen.
 
 import type { Current, Footswitch, HxDevice, PresetName } from './device'
-import { F32, Str, type MP } from './msgpack'
+import { clone, F32, Str, type MP } from './msgpack'
 import { decodePreset, encodePreset, readBlocks, blockList, BLOCK_TYPE, EMPTY_TYPE } from './preset'
 import { H, W } from './mirror'
 
@@ -22,6 +22,12 @@ function block(model: number, kind: number, params: MP[], on = true): MP {
 }
 const empty = (): MP => new Map<MP, MP>([[19, EMPTY_TYPE], [20, null]])
 
+export function emptyBlob(): Uint8Array {
+  const p = decodePreset(makeBlob(0))
+  blockList(p).forEach((_, i) => { blockList(p)[i] = empty() })
+  return encodePreset(p)
+}
+
 export function makeBlob(seed: number): Uint8Array {
   const list: MP[] = Array.from({ length: 20 }, empty)
   const f = (x: number) => new F32(Math.round(x * 100) / 100)
@@ -32,11 +38,17 @@ export function makeBlob(seed: number): Uint8Array {
     : [f(0.45), f(0.4), f(0.3), f(0.3), f(0), f(0), 6, false], seed % 2 === 0)
   list[4] = block(491, 9, [f(0.6), f(0.02), f(100), f(7000), f(0.25), f(0), f(0.04), f(1.8), f(0.4), f(800), f(0.35), false, 6])
   if (seed % 3 === 0) list[12] = block(49, 5, [f(2), f(80), f(8000), f(0), f(0)])
+  const snaps = ['CLEAN', 'DRIVE', 'LEAD'].map((n, i) => new Map<MP, MP>([
+    [0, true], [1, []], [2, []],
+    [3, list.map((e, k) => [false, (e as Map<MP, MP>).get(19) === BLOCK_TYPE && (i > 0 || k !== 3)])],
+    [4, Str.of(n + '\0')], [5, new F32(120 - i * 10)], [12, [8, 2, 6][i]], [14, true],
+  ]))
   const sections = new Map<MP, MP>([
     [7, new Map<MP, MP>([[0, Str.of(NAMES[seed % NAMES.length])]])],
     [0, new Map<MP, MP>([[22, list]])],
     [1, new Map<MP, MP>()], [3, new Map<MP, MP>()], [4, new Map<MP, MP>()],
-    [2, new Map<MP, MP>()], [5, new Map<MP, MP>()], [6, new Map<MP, MP>()], [10, new Map<MP, MP>()],
+    [2, new Map<MP, MP>()], [5, new Map<MP, MP>()], [6, new Map<MP, MP>()],
+    [10, new Map<MP, MP>([[6, 0], [7, 0], [8, 9], [9, 20], [10, snaps]])],
   ])
   const magic = Str.of('l6-helix\0')
   return encodePreset({ magic, sections, raw: new Map() })
@@ -140,6 +152,19 @@ export class DemoDevice implements HxDevice {
   async getGlobal(id: number) { if (!this.globals.has(id)) throw new Error('cmd 0x18 recusado (erro -3)'); return this.globals.get(id)! }
   async setGlobal(id: number, value: MP) { this.globals.set(id, value) }
   private eq = { enabled: false, values: [110, 0.707, 0, 2000, 0.707, 0, 8000, 0.707, 0, 20, 20100] }
+  async renamePreset(_s: number, preset: number, name: string) { NAMES[preset] = name.trim().slice(0, 16) }
+  async deletePreset(_s: number, preset: number) { this.presets[preset] = emptyBlob(); NAMES[preset] = 'New Preset' }
+  private snapEdit(fn: (recs: MP[]) => void) {
+    const p = decodePreset(this.buf)
+    const recs = (p.sections.get(10) as Map<MP, MP> | undefined)?.get(10)
+    if (Array.isArray(recs)) fn(recs)
+    this.buf = encodePreset(p); this.modified = true; this.emit()
+  }
+  async renameSnapshot(i: number, name: string) { this.snapEdit(r => (r[i] as Map<MP, MP>).set(4, Str.of(name.slice(0, 16) + '\0'))) }
+  async setSnapshotLed(i: number, color: number) { this.snapEdit(r => (r[i] as Map<MP, MP>).set(12, color)) }
+  private snapClip: MP = null
+  async copySnapshot() { this.snapEdit(r => { this.snapClip = clone(r[this.snapshot] ?? null) }) }
+  async pasteSnapshot() { this.snapEdit(r => { if (this.snapClip) { const name = (r[this.snapshot] as Map<MP, MP>).get(4); r[this.snapshot] = this.snapClip; (r[this.snapshot] as Map<MP, MP>).set(4, name ?? null) } }) }
   async getGlobalEQ() { return { enabled: this.globals.get(203) === true, values: EQ_IDS.map((id, i) => (this.globals.get(id) as F32 | undefined)?.value ?? this.eq.values[i]) } }
   async resetGlobalEQ() { EQ_IDS.forEach((id, i) => this.globals.set(id, new F32(this.eq.values[i]))); this.globals.set(203, false); return this.getGlobalEQ() }
   private editCtl(fn: (list: MP[][]) => void) {

@@ -9,7 +9,8 @@
 
 import type { HxDevice } from './device'
 import { F32, type MP } from './msgpack'
-import { decodePreset, encodePreset, readBlocks } from './preset'
+import { decodePreset, encodePreset, readBlocks, readSnapshots } from './preset'
+import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets } from './library'
 
 export const SANDBOX_PRESET = 15
 export const SANDBOX_SLOT = 125
@@ -165,6 +166,24 @@ const WRITES: Case[] = [
     ok(cur.preset === SANDBOX_PRESET, 'a pedaleira não responde como antes')
     return 'EXP 1, MIDI CC 42 e remoção aceitos; a pedaleira segue respondendo'
   } },
+  { id: 'snapedit', title: 'Snapshots: nome, LED, copiar e colar (0x59, 0x62, 0x5a, 0x5b)', group: 'gravação', run: async c => {
+    await c.dev.select(SANDBOX_PRESET, c.setlist)
+    const before = readSnapshots(decodePreset(await c.dev.getPresetBlob()))
+    ok(before.length >= 3, `${before.length} snapshots no preset 16`)
+    const led = before[1].led === 6 ? 5 : 6
+    await c.dev.renameSnapshot(0, 'SD SNAP'); await sleep(200)
+    await c.dev.setSnapshotLed(1, led); await sleep(200)
+    let now = readSnapshots(decodePreset(await c.dev.getPresetBlob()))
+    ok(now[0].name === 'SD SNAP', `o nome ficou "${now[0].name}"`)
+    ok(now[1].led === led, `o LED ficou ${now[1].led}`)
+    await c.dev.recallSnapshot(0); await sleep(250)
+    await c.dev.copySnapshot(); await sleep(200)
+    await c.dev.recallSnapshot(2); await sleep(250)
+    await c.dev.pasteSnapshot(); await sleep(300)
+    now = readSnapshots(decodePreset(await c.dev.getPresetBlob()))
+    ok((await c.dev.current()).preset === SANDBOX_PRESET, 'a pedaleira saiu do preset 16')
+    return `colado no 3: nome "${now[2].name}", LED ${now[2].led}`
+  } },
   { id: 'discard', title: 'Recarregar o preset 16 descarta tudo', group: 'gravação', run: async c => {
     await c.dev.select(SANDBOX_PRESET, c.setlist)
     ok(isEmptyPreset(await c.dev.getPresetBlob()), 'o edit buffer ainda tem blocos')
@@ -179,6 +198,35 @@ const WRITES: Case[] = [
     const name = (await c.dev.presetList(c.setlist))[SANDBOX_SLOT]?.name
     ok(name === c.slotName, `o nome ficou "${name}"`)
     return `${back.length} bytes idênticos`
+  } },
+  { id: 'presetlib', title: 'Presets 16 e 126: renomear, colar, trocar e apagar (librarian 0x06, 0x08, 0x10)', group: 'gravação', run: async c => {
+    ok(c.slotBackup && c.slotName, 'sem cópia do preset 126')
+    await c.dev.select(c.start, c.setlist)          // nothing written below is the loaded preset
+    const keep16 = await c.dev.readSlot(c.setlist, SANDBOX_PRESET)
+    const name16 = (await c.dev.presetList(c.setlist))[SANDBOX_PRESET].name
+    try {
+      await renamePreset(c.dev, c.setlist, SANDBOX_SLOT, 'SD Rename')
+      await pastePreset(c.dev, c.setlist, SANDBOX_SLOT, await copyPreset(c.dev, c.setlist, c.start))
+      await swapPresets(c.dev, c.setlist, SANDBOX_PRESET, SANDBOX_SLOT)
+      ok(!isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_PRESET)), 'a troca não levou a cópia para o 16')
+      ok(isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_SLOT)), 'a troca não esvaziou o 126')
+      await swapPresets(c.dev, c.setlist, SANDBOX_PRESET, SANDBOX_SLOT)
+      // clear on the last slot: if 0x10 shifted the presets after it, there are none to shift
+      const namesBefore = (await c.dev.presetList(c.setlist)).map(p => p.name)
+      await clearPreset(c.dev, c.setlist, SANDBOX_SLOT)
+      await sleep(500)
+      const names = (await c.dev.presetList(c.setlist)).map(p => p.name)
+      ok(names.length === namesBefore.length && names.every((n, i) => i === SANDBOX_SLOT || n === namesBefore[i]), 'apagar mudou outros presets da lista')
+      ok(isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_SLOT)), 'apagar não esvaziou o 126')
+      return `apagado vira "${names[SANDBOX_SLOT]}"; nenhum outro preset mudou`
+    } finally {
+      // both back exactly as they were, checked byte for byte
+      await c.dev.writeSlot(c.setlist, SANDBOX_PRESET, keep16, name16)
+      await c.dev.writeSlot(c.setlist, SANDBOX_SLOT, c.slotBackup, c.slotName)
+      await sleep(400)
+      ok(same(await c.dev.readSlot(c.setlist, SANDBOX_PRESET), keep16), 'o preset 16 não voltou igual')
+      ok(same(await c.dev.readSlot(c.setlist, SANDBOX_SLOT), c.slotBackup), 'o preset 126 não voltou igual')
+    }
   } },
   { id: 'ir', title: 'IR 3: enviar, renomear e apagar (librarian 0x09, 0x0a, 0x0f)', group: 'gravação', run: async c => {
     const samples = Float32Array.from({ length: 1024 }, (_, i) => (i === 0 ? 0.9 : Math.exp(-i / 60) * Math.sin(i / 3) * 0.5))

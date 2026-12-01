@@ -235,3 +235,21 @@ button.primary.slim { padding: 6px 14px; }
 .geq-head button { white-space: nowrap; }
 .geq-grid-controls { min-width: 0; }
 .geq-ctl input { min-width: 0; }
+
+/* Preset list actions */
+.preset-row { position: relative; display: flex; align-items: center; }
+.preset-row > button:first-child { flex: 1; min-width: 0; }
+.preset-actions { display: none; gap: 1px; position: absolute; right: 4px; background: var(--bg, #15171b); border-radius: 6px; }
+.preset-row:hover .preset-actions, .preset-row.swapping .preset-actions { display: flex; }
+.preset-actions .ghost.small { padding: 1px 5px; font-size: 12px; }
+.preset-row.swapping > button:first-child { outline: 1px dashed #ffd60a; }
+
+/* Snapshots */
+.snapshots-panel { margin-top: 18px; }
+.snap-head { display: flex; align-items: center; gap: 8px; }
+.snap-table { border-collapse: collapse; width: 100%; }
+.snap-table th, .snap-table td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.snap-table th.on button { outline: 1px solid #2ed6c8; }
+.snap-table tr.changes td { background: rgba(46, 214, 200, 0.06); }
+.snap-name { width: 120px; }
+.snap-table .fs-led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line); }

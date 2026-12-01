@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { UsbDevice, type Current, type HxDevice, type PresetName } from './lib/device'
 import { UsbLink } from './lib/usb'
 import { SnapshotMidi } from './lib/midi'
-import { downloadBackup, makeBackup, readBackupFile, restore, type Backup } from './lib/backup'
+import { backupFrom, downloadBackup, makeBackup, readBackupFile, restore, type Backup } from './lib/backup'
 import { RestoreDialog } from './components/RestoreDialog'
 import { parseWav, prepareIR, IR_RATE } from './lib/wav'
 import type { Footswitch, IrInfo } from './lib/device'
 import { Footswitches } from './components/Footswitches'
 import { GlobalSettings } from './components/GlobalSettings'
+import { Snapshots } from './components/Snapshots'
+import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets, LibraryError, type PresetClip } from './lib/library'
 import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
@@ -331,6 +333,80 @@ function Editor({ dev }: { dev: HxDevice }) {
     dev.setEnabled(b.index, !b.enabled).catch(() => edit(() => {}))
   }
 
+  // Preset management in memory: rename, copy/paste, swap, clear. Before overwriting a preset that
+  // isn't empty, the app saves a backup of it (a file the Restaurar button reads).
+  const [clip, setClip] = useState<PresetClip | null>(null)
+  const [swapFrom, setSwapFrom] = useState<number | null>(null)
+  const isEmptySlot = (i: number) => (list[i]?.name ?? '') === 'New Preset'
+  const guardCurrent = (targets: number[]) => {
+    if (cur && cur.modified && targets.includes(cur.preset)) {
+      setErr(`O preset ${presetLabel(cur.preset)} está carregado com edição não salva: salve ou recarregue antes.`)
+      return false
+    }
+    return true
+  }
+  const keepCopies = async (targets: number[]) => {
+    if (!cur) return
+    const items = []
+    for (const t of targets.filter(t => !isEmptySlot(t))) items.push({ preset: t, name: list[t]?.name ?? '', doc: await dev.readSlot(cur.setlist, t) })
+    if (items.length) downloadBackup(backupFrom(dev.label, cur.setlist, items))
+  }
+  const afterLibrary = async (touched: number[]) => {
+    if (!cur) return
+    setList(await dev.presetList(cur.setlist))
+    if (touched.includes(cur.preset)) {
+      await dev.select(cur.preset, cur.setlist)
+      await reload()
+    }
+  }
+  const libraryTask = (what: string, touched: number[], fn: () => Promise<string>) => task(what, async () => {
+    try { setNote(await fn()) } catch (e) {
+      const before = e instanceof LibraryError ? e.before : undefined
+      if (before?.length && cur) downloadBackup(backupFrom(dev.label, cur.setlist, before))
+      throw new Error(`${(e as Error).message}${before?.length ? ' (o conteúdo anterior foi baixado como backup)' : ''}`)
+    } finally { await afterLibrary(touched).catch(() => {}) }
+  })
+  const renameP = (i: number) => {
+    const name = window.prompt(`Novo nome para ${presetLabel(i)} (até 16 letras):`, list[i]?.name ?? '')?.trim()
+    if (!name || !cur || name === list[i]?.name) return
+    libraryTask('Renomeando…', [], async () => { await renamePreset(dev, cur.setlist, i, name); return `${presetLabel(i)} agora se chama "${name.slice(0, 16)}".` })
+  }
+  const copyP = (i: number) => {
+    if (!cur) return
+    task('Copiando…', async () => { setClip(await copyPreset(dev, cur.setlist, i)); setNote(`"${list[i]?.name}" copiado. Use 📋 num preset para colar.`) })
+  }
+  const pasteP = (i: number) => {
+    if (!cur || !clip || !guardCurrent([i])) return
+    if (!isEmptySlot(i) && !window.confirm(`Colar "${clip.name}" em ${presetLabel(i)} substitui "${list[i]?.name}". Antes, o app baixa um backup dele. Continuar?`)) return
+    libraryTask('Colando…', [i], async () => {
+      await keepCopies([i])
+      await pastePreset(dev, cur.setlist, i, clip)
+      return `"${clip.name}" colado em ${presetLabel(i)}, conferido byte a byte.`
+    })
+  }
+  const swapP = (i: number) => {
+    if (!cur) return
+    if (swapFrom === null) { setSwapFrom(i); setNote(`Escolha com ⇄ o preset que troca de lugar com ${presetLabel(i)}.`); return }
+    const a = swapFrom
+    setSwapFrom(null)
+    if (a === i || !guardCurrent([a, i])) return
+    if (!window.confirm(`Trocar ${presetLabel(a)} "${list[a]?.name}" e ${presetLabel(i)} "${list[i]?.name}" de lugar? Antes, o app baixa um backup dos dois.`)) return
+    libraryTask('Trocando de lugar…', [a, i], async () => {
+      await keepCopies([a, i])
+      await swapPresets(dev, cur.setlist, a, i)
+      return `${presetLabel(a)} e ${presetLabel(i)} trocados de lugar, conferidos byte a byte.`
+    })
+  }
+  const clearP = (i: number) => {
+    if (!cur || !guardCurrent([i])) return
+    if (!window.confirm(`Apagar ${presetLabel(i)} "${list[i]?.name}"? Ele volta a ser um "New Preset" vazio. Antes, o app baixa um backup dele.`)) return
+    libraryTask('Apagando…', [i], async () => {
+      await keepCopies([i])
+      await clearPreset(dev, cur.setlist, i)
+      return `${presetLabel(i)} apagado.`
+    })
+  }
+
   const select = (i: number) => task('Trocando de preset…', async () => {
     if (!cur) return
     clearTimeout(pushTimer.current)                     // the unit drops unsaved edits on a preset change anyway
@@ -436,6 +512,14 @@ function Editor({ dev }: { dev: HxDevice }) {
     try { setFs(await Promise.all([0, 1, 2, 3, 4].map(i => dev.getFootswitch(i)))) } catch { setFs([]) }
   }, [dev])
   useEffect(() => { if (cur) loadFs() }, [cur?.preset, cur?.setlist, reloads, loadFs])  // eslint-disable-line react-hooks/exhaustive-deps
+  // Snapshot name, LED and paste go live, then the edit buffer is read again to show them.
+  const snapTask = (what: string, fn: () => Promise<void>) => task(what, async () => {
+    await flush.current()
+    quietUntil.current = Date.now() + 1500
+    await fn()
+    await reload()
+    setCur(c => (c ? { ...c, modified: true } : c))
+  })
   const fsTask = (what: string, fn: () => Promise<void>) => task(what, async () => {
     await flush.current()
     quietUntil.current = Date.now() + 1500
@@ -508,11 +592,21 @@ function Editor({ dev }: { dev: HxDevice }) {
         <h2>Presets</h2>
         <ol>
           {list.map(p => (
-            <li key={p.index}>
+            <li key={p.index} className={'preset-row' + (swapFrom === p.index ? ' swapping' : '')}>
               <button className={cur?.preset === p.index ? 'active' : ''} onClick={() => select(p.index)}>
                 <span className="num">{presetLabel(p.index)}</span>
                 <span className="pname">{p.name || '(vazio)'}</span>
               </button>
+              {!demo && (
+                <span className="preset-actions">
+                  <button className="ghost small" disabled={!!busy} onClick={() => renameP(p.index)} title="Renomear">✎</button>
+                  <button className="ghost small" disabled={!!busy} onClick={() => copyP(p.index)} title="Copiar">⧉</button>
+                  {clip && <button className="ghost small" disabled={!!busy} onClick={() => pasteP(p.index)} title={`Colar "${clip.name}" aqui`}>📋</button>}
+                  <button className={'ghost small' + (swapFrom === p.index ? ' on' : '')} disabled={!!busy}
+                    onClick={() => (swapFrom === p.index ? setSwapFrom(null) : swapP(p.index))} title={swapFrom === null ? 'Trocar de lugar com outro' : 'Trocar com este'}>⇄</button>
+                  <button className="ghost small danger" disabled={!!busy} onClick={() => clearP(p.index)} title="Apagar">✕</button>
+                </span>
+              )}
             </li>
           ))}
         </ol>
@@ -640,6 +734,16 @@ function Editor({ dev }: { dev: HxDevice }) {
             onRemove={() => { edit(p => clearSlot(p, selected.index)); setSel(null) }} />
         ) : (
           <p className="muted empty-hint">Clique num bloco para ver e mexer nos parâmetros. Arraste para trocar de posição.</p>
+        )}
+
+        {preset && (
+          <Snapshots preset={preset} current={cur?.snapshot ?? 0} busy={!!busy}
+            model={id => (id !== undefined ? catalog?.models[id] : undefined)} label={labels.label}
+            onRecall={i => snapshot(i)}
+            onRename={(i, n) => snapTask('Nome do snapshot…', () => dev.renameSnapshot(i, n))}
+            onLed={(i, c) => snapTask('LED do snapshot…', () => dev.setSnapshotLed(i, c))}
+            onCopy={() => task('Copiando snapshot…', () => dev.copySnapshot())}
+            onPaste={() => snapTask('Colando snapshot…', () => dev.pasteSnapshot())} />
         )}
 
         {fs.length > 0 && (

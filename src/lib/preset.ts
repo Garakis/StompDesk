@@ -199,6 +199,7 @@ export interface ControllerAssignment {
   max: MP
   cc?: number          // under MIDI CC, key 1 is the CC number
   setting: boolean     // key 41: a model setting (a cab's Mic), not a parameter
+  slot: number         // key 0: the controller's slot; snapshots keep their values by it
 }
 
 /**
@@ -221,8 +222,48 @@ export function readControllers(p: Preset): ControllerAssignment[] {
         source, block: num(a.get(5)) ?? -1, sub: num(tgt.get(28)) ?? 0, param: num(tgt.get(29)) ?? 0,
         min: a.get(2) ?? null, max: a.get(3) ?? null,
         cc: source === SRC_MIDI ? num(a.get(1)) : undefined, setting: tgt.get(41) === true,
+        slot: num(get(it, 0)) ?? -1,
       })
     }
   })
   return out
+}
+
+export const SRC_SNAPSHOTS = 9
+
+/**
+ * One snapshot as the preset keeps it, section 10 key 10 (checked on a unit's preset):
+ * 4 name, 12 LED colour, 5 tempo, 3 [20 x [?, on]] each block position's bypass,
+ * 2 [[?, controller slot, value]] the values of controlled parameters (slot = section 4's key 0).
+ */
+export interface SnapshotInfo {
+  index: number
+  name: string
+  led: number
+  tempo: number | null
+  /** Indexed like preset[0][22]; null where the snapshot has no entry. */
+  enabled: (boolean | null)[]
+  /** Controller slot -> value in this snapshot. */
+  values: Map<number, MP>
+}
+
+export function readSnapshots(p: Preset): SnapshotInfo[] {
+  const recs = get(p.sections.get(10) ?? null, 10)
+  if (!Array.isArray(recs)) return []
+  return recs.map((r, index) => {
+    const name = get(r, 4)
+    const tempo = get(r, 5)
+    const by = get(r, 3)
+    const vals = get(r, 2)
+    const values = new Map<number, MP>()
+    if (Array.isArray(vals)) for (const v of vals) if (Array.isArray(v) && typeof v[1] === 'number' && v[1] !== 64) values.set(v[1], v[2] ?? null)
+    return {
+      index,
+      name: (name instanceof Str ? new TextDecoder().decode(name.bytes) : typeof name === 'string' ? name : '').replace(/\0.*$/s, ''),
+      led: num(get(r, 12)) ?? 0,
+      tempo: tempo instanceof F32 || tempo instanceof F64 ? tempo.value : typeof tempo === 'number' ? tempo : null,
+      enabled: Array.isArray(by) ? by.map(e => (Array.isArray(e) && typeof e[1] === 'boolean' ? e[1] : null)) : [],
+      values,
+    }
+  })
 }

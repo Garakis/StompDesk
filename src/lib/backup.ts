@@ -43,6 +43,14 @@ export async function makeBackup(dev: HxDevice, setlist: number, names: PresetNa
   return out
 }
 
+/** A backup of a few presets already read (the copies kept before a paste, swap or clear). */
+export function backupFrom(device: string, setlist: number, items: { preset: number; name: string; doc: Uint8Array }[]): Backup {
+  return {
+    format: BACKUP_FORMAT, version: 1, created: new Date().toISOString(), device, setlist,
+    presets: items.map(i => ({ index: i.preset, name: i.name, bytes: i.doc.length, l6helix: base64(i.doc) })), irs: [], failed: [],
+  }
+}
+
 export function downloadBackup(b: Backup) {
   const name = `stompdesk-backup-${b.device.replace(/\W+/g, '-')}-setlist${b.setlist + 1}-${b.created.slice(0, 10)}.json`
   const url = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1)], { type: 'application/json' }))

@@ -197,6 +197,16 @@ export interface HxDevice {
   getGlobal(id: number): Promise<MP>
   /** Write one Global Setting (0x19), in the type the unit holds. Takes effect at once and persists. */
   setGlobal(id: number, value: MP): Promise<void>
+  /** Rename a preset in memory (librarian 0x06, HX Edit setPresetName). */
+  renamePreset(setlist: number, preset: number, name: string): Promise<void>
+  /** Clear a preset in memory (librarian 0x10, HX Edit deletePreset). */
+  deletePreset(setlist: number, preset: number): Promise<void>
+  /** Snapshot name (0x59 renameSnapshot) and LED colour (0x62 setSnapshotLEDColor), in the edit buffer. */
+  renameSnapshot(index: number, name: string): Promise<void>
+  setSnapshotLed(index: number, color: number): Promise<void>
+  /** Copy the current snapshot (0x5a) and paste it over the current one (0x5b), as HX Edit's Snapshots menu. */
+  copySnapshot(): Promise<void>
+  pasteSnapshot(): Promise<void>
   /** The Global EQ in one read (0x4c): on/off and the 11 values of IDs 190..200. */
   getGlobalEQ(): Promise<GlobalEq>
   /** Back to the factory Global EQ (0x4d); answers the new state. */
@@ -515,6 +525,32 @@ export class UsbDevice implements HxDevice {
   }
 
   async getGlobalEQ() { return eqFrom(await this.ed.request(0x4c, new Map(), 4000)) }
+
+  // ---- preset management and snapshots: command numbers and keys from HX Edit 3.82's
+  // HelixLibrarianService::setPresetName/deletePreset and HelixEditorService::renameSnapshot,
+  // setSnapshotLEDColor, copyCurrentSnapshot, pasteToCurrentSnapshot.
+  async renamePreset(setlist: number, preset: number, name: string) {
+    const lib = await this.library()
+    const clean = name.replace(/\0/g, '').trim().slice(0, 16)
+    await lib.request(0x06, new Map<MP, MP>([[K_SETLIST, setlist], [K_PRESET, preset], [K_NAME, Str.of(clean + '\0')]]), 8000, 3000)
+  }
+
+  async deletePreset(setlist: number, preset: number) {
+    const lib = await this.library()
+    await lib.request(0x10, new Map<MP, MP>([[K_SETLIST, setlist], [K_PRESET, preset]]), 10000, 4000)
+  }
+
+  async renameSnapshot(index: number, name: string) {
+    const clean = name.replace(/\0/g, '').trim().slice(0, 16)
+    await this.ed.request(0x59, new Map<MP, MP>([[K_SNAPSHOT, index], [K_NAME, Str.of(clean + '\0')]]), 5000)
+  }
+
+  async setSnapshotLed(index: number, color: number) {
+    await this.ed.request(0x62, new Map<MP, MP>([[K_SNAPSHOT, index], [0x42, color]]), 5000)
+  }
+
+  async copySnapshot() { await this.ed.request(0x5a, new Map(), 5000) }
+  async pasteSnapshot() { await this.ed.request(0x5b, new Map(), 5000) }
   async resetGlobalEQ() { return eqFrom(await this.ed.request(0x4d, new Map(), 6000)) }
 
   // ---- controller assignments (each checked on a unit, one at a time, in an empty preset):

@@ -5,8 +5,8 @@
 // refuses what the unit refuses (a float knob sent as an int, an unknown command, an unknown
 // global, IR samples sent as bin).
 
-import { decode, encode, F32, get, num, Str, type MP } from '../msgpack'
-import { makeBlob } from '../demo'
+import { clone, decode, encode, F32, get, num, Str, type MP } from '../msgpack'
+import { emptyBlob, makeBlob } from '../demo'
 import { decodePreset, encodePreset, blockList, BLOCK_TYPE } from '../preset'
 
 const F_SYN = 0x01, F_FIN = 0x02, F_DATA = 0x04, F_HB = 0x10
@@ -297,10 +297,29 @@ export class FakeUnit {
       // falls through: answers the new state
       case 0x4c: return { result: new Map<MP, MP>([[63, this.globals.get(203)!], [55, Array.from({ length: 11 }, (_, i) => this.globals.get(190 + i)!)]]) }
       case 0x25: case 0x40: case 0x41: case 0x42: this.modified = true; return {}
+      case 0x59: return this.snap(num(k(0x5c))!, r => r.set(4, nul(strOf(k(0x6d)).replace(/\0.*$/s, ''))))
+      case 0x62: return this.snap(num(k(0x5c))!, r => r.set(12, num(k(0x42))!))
+      case 0x5a: this.snapClip = clone(this.snapRecs()[this.snapshot]); return {}
+      case 0x5b: {
+        if (!this.snapClip) throw -3
+        const clip = clone(this.snapClip) as Map<MP, MP>
+        return this.snap(this.snapshot, r => { for (const [key, v] of clip) if (key !== 4) r.set(key, v) })
+      }
       case 0x52: if (!this.hxtra) throw -45; return { result: new Str(new Uint8Array(16)) }
       case 0x51: if (!this.hxtra) throw -45; return {}
       default: throw -45
     }
+  }
+
+  private snapClip: MP = null
+  private snapRecs(buf = this.buf) { return get(decodePreset(buf).sections.get(10) ?? null, 10) as MP[] }
+  private snap(i: number, fn: (rec: Map<MP, MP>) => void): Reply {
+    const p = decodePreset(this.buf)
+    const recs = get(p.sections.get(10) ?? null, 10)
+    if (!Array.isArray(recs) || !(recs[i] instanceof Map)) throw -3
+    fn(recs[i] as Map<MP, MP>)
+    this.buf = encodePreset(p); this.modified = true
+    return {}
   }
 
   private editBlock(index: number, fn: (body: Map<MP, MP>) => void): Reply {
@@ -346,6 +365,16 @@ export class FakeUnit {
         this.slots[i] = b instanceof Str ? b.bytes.slice() : (b as Uint8Array).slice()
         this.names[i] = strOf(k(0x6d)).replace(/\0.*$/s, '')
         return { status: 1, final: {} }
+      }
+      case 0x06: {
+        const i = num(k(0x6c))!
+        if (i < 0 || i >= this.slots.length) throw -3
+        this.names[i] = strOf(k(0x6d)).replace(/\0.*$/s, ''); return { status: 1, final: {} }
+      }
+      case 0x10: {
+        const i = num(k(0x6c))!
+        if (i < 0 || i >= this.slots.length) throw -3
+        this.slots[i] = emptyBlob(); this.names[i] = 'New Preset'; return { status: 1, final: {} }
       }
       case 0xfe: case 0xff: case 0x00: case 0x70: return {}
       case 0x0d: return { result: this.irs.map(i => new Map<MP, MP>([[0x70, i.slot], [0x6d, nul(i.name)], [0x68, nul(i.md5)]])) }

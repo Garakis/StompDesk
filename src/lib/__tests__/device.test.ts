@@ -6,6 +6,8 @@ import { UsbDevice } from '../device'
 import { F32, get, num, Str, type MP } from '../msgpack'
 import { decodePreset, readBlocks } from '../preset'
 import { FakeUnit } from './fakeUnit'
+import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets } from '../library'
+import { readSnapshots } from '../preset'
 
 const open: UsbDevice[] = []
 async function connect(o?: ConstructorParameters<typeof FakeUnit>[0]) {
@@ -274,5 +276,67 @@ describe('footswitches, controllers and globals', () => {
     expect((unit.globals.get(86) as F32).value).toBe(441)
     await expect(dev.setGlobal(86, 441)).rejects.toThrow(/-3/)
     await expect(dev.setGlobal(11, 1)).rejects.toThrow(/-3/)
+  })
+})
+
+describe('preset management', () => {
+  it('renames with 0x06 and checks the list', async () => {
+    const { unit, dev } = await connect()
+    await renamePreset(dev, 0, 6, 'Worship Lead')
+    expect(unit.names[6]).toBe('Worship Lead')
+    expect(strText(get(unit.requests(0x06, 'librarian')[0].params, 0x6d))).toBe('Worship Lead\0')
+  })
+
+  it('pastes a copy byte for byte, and swaps two presets', async () => {
+    const { unit, dev } = await connect()
+    const a = unit.slots[2].slice(), b = unit.slots[7].slice()
+    await pastePreset(dev, 0, 9, await copyPreset(dev, 0, 2))
+    expect(unit.slots[9]).toEqual(a)
+    expect(unit.names[9]).toBe('AC30 Swell')
+    await swapPresets(dev, 0, 2, 7)
+    expect([unit.slots[2], unit.slots[7]]).toEqual([b, a])
+    expect([unit.names[2], unit.names[7]]).toEqual(['New Preset', 'AC30 Swell'])
+  })
+
+  it('gives back what was there when a write does not read back', async () => {
+    const { unit, dev } = await connect()
+    const before = unit.slots[3].slice()
+    unit.override = r => (r.svc === 'librarian' && r.cmd === 0x08 ? { status: 1, final: {} } : undefined)   // accepted, never written
+    const err = await pastePreset(dev, 0, 3, { doc: unit.slots[0], name: 'X', from: 0 }).catch(e => e)
+    expect(err.message).toMatch(/voltou diferente/)
+    expect(err.before[0].doc).toEqual(before)
+  })
+
+  it('clears a preset with 0x10', async () => {
+    const { unit, dev } = await connect()
+    await clearPreset(dev, 0, 3)
+    expect(unit.names[3]).toBe('New Preset')
+    expect(readBlocks(decodePreset(unit.slots[3])).every(b => b.empty)).toBe(true)
+  })
+})
+
+describe('snapshots', () => {
+  it('reads names, LEDs, tempo and each block\'s bypass', async () => {
+    const { unit } = await connect()
+    const snaps = readSnapshots(decodePreset(unit.buf))
+    expect(snaps.map(s => s.name)).toEqual(['CLEAN', 'DRIVE', 'LEAD'])
+    expect(snaps.map(s => s.led)).toEqual([8, 2, 6])
+    expect(snaps[0].enabled[3]).toBe(false)
+    expect(snaps[1].enabled[3]).toBe(true)
+  })
+
+  it('renames, colours, copies and pastes in the edit buffer', async () => {
+    const { unit, dev } = await connect()
+    await dev.renameSnapshot(1, 'BRIDGE')
+    await dev.setSnapshotLed(1, 9)
+    expect(strText(get(unit.requests(0x59)[0].params, 0x6d))).toBe('BRIDGE\0')
+    await dev.copySnapshot()                       // snapshot 1 (CLEAN) is current
+    await dev.recallSnapshot(2)
+    await dev.pasteSnapshot()
+    const snaps = readSnapshots(decodePreset(await dev.getPresetBlob()))
+    expect(snaps[1]).toMatchObject({ name: 'BRIDGE', led: 9 })
+    expect(snaps[2].name).toBe('LEAD')
+    expect(snaps[2].enabled).toEqual(snaps[0].enabled)
+    expect(snaps[2].led).toBe(8)
   })
 })
