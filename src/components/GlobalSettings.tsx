@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { HxDevice } from '../lib/device'
 import type { MP } from '../lib/msgpack'
+import { GlobalEQ } from './GlobalEQ'
 import { GLOBALS, GLOBAL_GROUPS, globalNumber, typedGlobal, type GlobalDef } from '../lib/globals'
 
 type Row = { def: GlobalDef; value: MP; error?: string }
@@ -61,6 +62,7 @@ export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () =>
                 <button key={g} className={'ghost small' + (g === group ? ' on' : '')} onClick={() => setGroup(g)}>{g}</button>
               ))}
             </nav>
+            {group === 'Global EQ' ? <GlobalEQ dev={dev} /> : (
             <table className="globals-table">
               <tbody>
                 {list.map(r => (
@@ -73,6 +75,7 @@ export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () =>
                 {!list.length && <tr><td className="muted">Nenhuma configuração desta página respondeu.</td></tr>}
               </tbody>
             </table>
+            )}
           </div>
         )}
         {err && <p className="err small">{err}</p>}

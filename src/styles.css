@@ -216,3 +216,22 @@ button.primary.slim { padding: 6px 14px; }
 .hw-fail .hw-icon { color: #ff453a; }
 .hw-running .hw-icon { color: #ffd60a; }
 .hw-detail { grid-column: 2 / 4; }
+
+/* Global EQ */
+.geq { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; overflow-y: auto; }
+.geq-head { display: flex; gap: 10px; align-items: center; }
+.geq-curve { width: 100%; height: auto; background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 8px; }
+.geq-curve.off .geq-line { opacity: 0.35; }
+.geq-grid { stroke: var(--line); stroke-width: 1; }
+.geq-zero { stroke: currentColor; opacity: 0.35; stroke-width: 1; }
+.geq-label { fill: currentColor; opacity: 0.5; font-size: 10px; }
+.geq-line { fill: none; stroke: #2ed6c8; stroke-width: 2; }
+.geq-grid-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; }
+.geq-ctl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.geq-ctl > span { font-size: 12px; }
+.geq-ctl input { grid-column: 1 / 3; width: 100%; }
+.geq-ctl b { grid-row: 1; grid-column: 2; }
+.geq { overflow-x: hidden; }
+.geq-head button { white-space: nowrap; }
+.geq-grid-controls { min-width: 0; }
+.geq-ctl input { min-width: 0; }

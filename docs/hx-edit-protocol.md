@@ -145,3 +145,9 @@ Projetos abertos que falam o mesmo protocolo (tópico `hx-stomp` no GitHub). Nen
 - O HX Edit guarda favoritos no computador; a pedaleira não tem comando para isso. O StompDesk faz igual, no navegador.
 - Inserir um favorito usa só comandos já testados: `0x28` cria o bloco com os valores padrão do modelo e `0x1e` manda cada knob que difere. Num teste, um Deluxe Comp salvo do preset 01C entrou no preset 16 com os 10 knobs iguais aos do favorito, lidos de volta do edit buffer, incluindo os 4 que diferem do padrão (Threshold, Attack, Release, Level).
 
+## Global EQ (testado numa HX Stomp, 2026-12-01)
+
+- `0x4c {}` (HX Edit getGlobalEQState) responde `{63 ligado, 55 [11 floats]}`. Os 11 são, em ordem: Low Freq, Low Q, Low Gain, Mid Freq, Mid Q, Mid Gain, High Freq, High Q, High Gain, Low Cut, High Cut. São as Global Settings 190 a 200, valor por valor; a 203 é o liga/desliga. Na unidade testada: 109 Hz, 0.707, 0.006 dB, 2000 Hz, 0.707, 0, 8000 Hz, 0.707, 0, 45 Hz, 20100 Hz (high cut no máximo = desligado), EQ desligado.
+- Gravar é `0x19` em cada ID, como qualquer global (float32; o 203 é bool). `0x4d {}` (resetGlobalEQ) volta ao padrão e responde no formato do `0x4c`; não foi rodado na unidade, para não apagar o EQ do usuário.
+- A 201 volta vazia e a 202 vale 1; o que são ainda está em aberto.
+

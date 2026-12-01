@@ -7,6 +7,8 @@ import { F32, Str, type MP } from './msgpack'
 import { decodePreset, encodePreset, readBlocks, blockList, BLOCK_TYPE, EMPTY_TYPE } from './preset'
 import { H, W } from './mirror'
 
+const EQ_IDS = Array.from({ length: 11 }, (_, i) => 190 + i)
+
 const NAMES = ['Clean Shimmer', 'Edge of Breakup', 'Worship Lead', 'Ambient Pad', 'Crunch Rhythm', 'Fuzz Solo',
   'Acoustic Sim', 'Bass DI', 'Tremolo Surf', 'Dotted 8ths']
 
@@ -137,6 +139,9 @@ export class DemoDevice implements HxDevice {
     [26, true], [33, true], [76, 0], [77, 3], [86, new F32(440)]])
   async getGlobal(id: number) { if (!this.globals.has(id)) throw new Error('cmd 0x18 recusado (erro -3)'); return this.globals.get(id)! }
   async setGlobal(id: number, value: MP) { this.globals.set(id, value) }
+  private eq = { enabled: false, values: [110, 0.707, 0, 2000, 0.707, 0, 8000, 0.707, 0, 20, 20100] }
+  async getGlobalEQ() { return { enabled: this.globals.get(203) === true, values: EQ_IDS.map((id, i) => (this.globals.get(id) as F32 | undefined)?.value ?? this.eq.values[i]) } }
+  async resetGlobalEQ() { EQ_IDS.forEach((id, i) => this.globals.set(id, new F32(this.eq.values[i]))); this.globals.set(203, false); return this.getGlobalEQ() }
   private editCtl(fn: (list: MP[][]) => void) {
     const p = decodePreset(this.buf)
     let t = p.sections.get(4)

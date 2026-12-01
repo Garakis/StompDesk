@@ -2,7 +2,8 @@
 // requests, and the commands HXtra adds (0x51 UI events, 0x52 screen frames).
 // Port of HXtra's tools/hx_ctl.py (Channel, HxCtl), GPL-3.0.
 
-import { decode, encode, get, num, text, Str, type MP } from './msgpack'
+import { decode, encode, F32, get, num, text, Str, type MP } from './msgpack'
+import type { GlobalEq } from './eq'
 import { ProtocolError, Stream, UsbLink } from './usb'
 
 const EDITOR = { local: 0x1000, remote: 0x03ed, svc: 6 }
@@ -132,6 +133,12 @@ function concat2(a: Uint8Array, b: Uint8Array) {
   return o
 }
 
+function eqFrom(r: MP | typeof PENDING): GlobalEq {
+  const vals = get(r as MP, 55)
+  if (!Array.isArray(vals) || vals.length !== 11) throw new HxError('a pedaleira não devolveu o Global EQ')
+  return { enabled: get(r as MP, 63) === true, values: vals.map(v => (v instanceof F32 ? v.value : Number(v))) }
+}
+
 export function cleanName(v: MP | undefined): string {
   return (text(v) ?? '').replace(/\0.*$/s, '').trim()
 }
@@ -190,6 +197,10 @@ export interface HxDevice {
   getGlobal(id: number): Promise<MP>
   /** Write one Global Setting (0x19), in the type the unit holds. Takes effect at once and persists. */
   setGlobal(id: number, value: MP): Promise<void>
+  /** The Global EQ in one read (0x4c): on/off and the 11 values of IDs 190..200. */
+  getGlobalEQ(): Promise<GlobalEq>
+  /** Back to the factory Global EQ (0x4d); answers the new state. */
+  resetGlobalEQ(): Promise<GlobalEq>
   /** Put a parameter under a controller (source ordinal; 0 removes it). */
   assignController(block: number, sub: number, param: number, source: number): Promise<void>
   /** One end of a controller's travel, in the parameter's own units and type. */
@@ -502,6 +513,9 @@ export class UsbDevice implements HxDevice {
   async setGlobal(id: number, value: MP) {
     await this.ed.request(0x19, new Map<MP, MP>([[0x76, id], [0x77, value]]), 5000)
   }
+
+  async getGlobalEQ() { return eqFrom(await this.ed.request(0x4c, new Map(), 4000)) }
+  async resetGlobalEQ() { return eqFrom(await this.ed.request(0x4d, new Map(), 6000)) }
 
   // ---- controller assignments (each checked on a unit, one at a time, in an empty preset):
   // 0x25 assign {98, 26 sub, 28 param, 29 true, 74 source, 71 4 (0 to remove), 129 false},

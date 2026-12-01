@@ -253,6 +253,19 @@ describe('footswitches, controllers and globals', () => {
     expect(get(unit.requests(0x25)[0].params, 0x47)).toBe(4)
   })
 
+  it('reads the Global EQ in one go, matching IDs 190..200, and resets it', async () => {
+    const { unit, dev } = await connect()
+    await dev.setGlobal(192, new F32(3))
+    await dev.setGlobal(203, true)
+    const eq = await dev.getGlobalEQ()
+    expect(eq.enabled).toBe(true)
+    expect(eq.values).toHaveLength(11)
+    expect(eq.values[2]).toBe(3)
+    const reset = await dev.resetGlobalEQ()
+    expect(reset).toEqual({ enabled: false, values: FakeUnit.EQ_DEFAULT.map(Math.fround) })
+    expect(unit.requests(0x4d)).toHaveLength(1)
+  })
+
   it('reads and writes globals in the unit\'s own type', async () => {
     const { unit, dev } = await connect()
     const v = await dev.getGlobal(86)

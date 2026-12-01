@@ -61,7 +61,9 @@ export class FakeUnit {
   modified = false
   snapshot = 0
   irs: { slot: number; name: string; md5: string }[] = [{ slot: 0, name: 'Celestion V30', md5: '0123abcd' }]
-  globals = new Map<number, MP>([[9, 0], [11, true], [12, 3], [15, new F32(120)], [16, new F32(120)], [86, new F32(440)], [97, 0]])
+  static EQ_DEFAULT = [110, 0.707, 0, 2000, 0.707, 0, 8000, 0.707, 0, 20, 20100]
+  globals = new Map<number, MP>([[9, 0], [11, true], [12, 3], [15, new F32(120)], [16, new F32(120)], [86, new F32(440)], [97, 0],
+    ...FakeUnit.EQ_DEFAULT.map((v, i) => [190 + i, new F32(v)] as [number, MP]), [203, false]])
   fs = Array.from({ length: 5 }, () => ({ name: null as string | null, color: 0, momentary: false, bypass: [] as number[] }))
   /** Answer a command differently (or not at all: return undefined to fall through). */
   override?: (r: Req) => Reply | undefined
@@ -291,6 +293,9 @@ export class FakeUnit {
         if (was === undefined || typeof was !== typeof v || (was instanceof F32) !== (v instanceof F32)) throw -3
         this.globals.set(id, v); return {}
       }
+      case 0x4d: FakeUnit.EQ_DEFAULT.forEach((v, i) => this.globals.set(190 + i, new F32(v))); this.globals.set(203, false)
+      // falls through: answers the new state
+      case 0x4c: return { result: new Map<MP, MP>([[63, this.globals.get(203)!], [55, Array.from({ length: 11 }, (_, i) => this.globals.get(190 + i)!)]]) }
       case 0x25: case 0x40: case 0x41: case 0x42: this.modified = true; return {}
       case 0x52: if (!this.hxtra) throw -45; return { result: new Str(new Uint8Array(16)) }
       case 0x51: if (!this.hxtra) throw -45; return {}

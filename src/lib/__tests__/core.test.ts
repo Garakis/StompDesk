@@ -1,5 +1,6 @@
 import { packValues, unpackValues } from '../favorites'
 import { typedGlobal } from '../globals'
+import { eqResponse, formatEq, EQ_PARAMS } from '../eq'
 import { describe, expect, it } from 'vitest'
 import { decode, encode, F32, Str, type MP } from '../msgpack'
 import { decodePreset, encodePreset, readBlocks, setParam, setEnabled } from '../preset'
@@ -160,4 +161,23 @@ it('favorite knobs keep their MessagePack types', () => {
   expect((back[0] as F32).value).toBeCloseTo(0.55, 5)
   expect(back.slice(1, 3)).toEqual([3, true])
   expect(encode(back)).toEqual(encode(v))
+})
+
+describe('global EQ curve', () => {
+  const flat = [110, 0.707, 0, 2000, 0.707, 0, 8000, 0.707, 0, 20, 20100]
+  it('is flat when every gain is 0 and the cuts are off', () => {
+    for (const f of [30, 200, 1000, 5000, 15000]) expect(Math.abs(eqResponse(flat, f))).toBeLessThan(0.01)
+  })
+  it('peaks at a band\'s frequency by its gain, and the cuts cut', () => {
+    const v = [...flat]; v[5] = 6
+    expect(eqResponse(v, 2000)).toBeCloseTo(6, 1)
+    const c = [...flat]; c[9] = 200; c[10] = 5000
+    expect(eqResponse(c, 50)).toBeLessThan(-15)
+    expect(eqResponse(c, 18000)).toBeLessThan(-10)
+  })
+  it('shows the cuts at their ends as Off', () => {
+    expect(formatEq(EQ_PARAMS[9], 20)).toBe('Off')
+    expect(formatEq(EQ_PARAMS[10], 20100)).toBe('Off')
+    expect(formatEq(EQ_PARAMS[3], 2500)).toBe('2.50 kHz')
+  })
 })

@@ -80,6 +80,17 @@ const READS: Case[] = [
     ok(refused, 'um ID que não existe (300) não foi recusado')
     return `BPM ${bpm.value}, canal ${ch + 1}, afinador ${tuner.value} Hz`
   } },
+  { id: 'eq', title: 'Global EQ por 0x4c bate com as globais 190 a 200', group: 'leitura', run: async c => {
+    const eq = await c.dev.getGlobalEQ()
+    ok(eq.values.length === 11, `${eq.values.length} valores`)
+    for (const [i, id] of [[0, 190], [5, 195], [10, 200]]) {
+      const g = await c.dev.getGlobal(id)
+      ok(g instanceof F32 && Math.abs(g.value - eq.values[i]) < 1e-3, `ID ${id} não bate com o valor ${i} do 0x4c`)
+    }
+    const on = await c.dev.getGlobal(203)
+    ok(on === eq.enabled, 'o ID 203 não bate com o liga/desliga do 0x4c')
+    return `${eq.enabled ? 'ligado' : 'desligado'}, mid ${Math.round(eq.values[3])} Hz`
+  } },
 ]
 
 const WRITES: Case[] = [
@@ -177,6 +188,12 @@ const WRITES: Case[] = [
     ok((await c.dev.listIRs()).some(i => i.slot === SANDBOX_IR && i.name === 'SD Test IR 2'), 'o nome não mudou')
     await c.dev.clearIR(SANDBOX_IR)
     ok(!(await c.dev.listIRs()).some(i => i.slot === SANDBOX_IR), 'o slot não esvaziou')
+  } },
+  { id: 'eqwrite', title: 'Global EQ: gravar o mesmo Mid Gain e conferir por 0x4c', group: 'gravação', run: async c => {
+    const before = await c.dev.getGlobalEQ()
+    await c.dev.setGlobal(195, new F32(before.values[5]))
+    const after = await c.dev.getGlobalEQ()
+    ok(after.values.every((v, i) => Math.abs(v - before.values[i]) < 1e-4) && after.enabled === before.enabled, 'o EQ mudou')
   } },
   { id: 'global', title: 'Gravar uma global com o mesmo valor (0x19)', group: 'gravação', run: async c => {
     const v: MP = await c.dev.getGlobal(86)

@@ -22,7 +22,7 @@ export interface GlobalDef { id: number; name: string; group: string; kind?: Glo
 
 const ROUTE = ['Off', 'MIDI', 'USB', 'MIDI + USB']
 
-export const GLOBAL_GROUPS = ['Ins/Outs', 'MIDI/Tempo', 'Footswitches', 'EXP Pedals', 'Preferences', 'Displays', 'Variax'] as const
+export const GLOBAL_GROUPS = ['Global EQ', 'Ins/Outs', 'MIDI/Tempo', 'Footswitches', 'EXP Pedals', 'Preferences', 'Displays', 'Variax'] as const
 
 export const GLOBALS: GlobalDef[] = [
   // Ins/Outs
