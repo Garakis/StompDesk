@@ -32,6 +32,12 @@ export interface ModelDef {
   irCab?: number
   stereo: boolean
   params: ParamDef[]
+  /** The id the .models file and a .hlx use: the symbol without Mono/Stereo when the model has one entry for both. */
+  base?: string
+  /** Mono and stereo variants share the base id (a .hlx then says which with @stereo). */
+  variants?: boolean
+  /** Knobs the .models file lists and this variant doesn't store (a stereo-only pan), with their defaults. */
+  extra?: { id: string; def: number | boolean }[]
 }
 
 export interface Category { name: string; color?: string; order: number }
@@ -74,7 +80,13 @@ export function buildCatalog(files: Files, source: string): Catalog {
     const d = defs.get(base(e.symbol))
     const stereo = e.symbol.endsWith('Stereo')
     const byId = new Map((d?.params ?? []).map(p => [p.symbolicID as string, p]))
+    const own = new Set(e.parameters)
+    const dd = d as Record<string, unknown> | undefined
     models[num] = {
+      base: d ? base(e.symbol) : undefined,
+      variants: !!(dd?.mono && dd?.stereo),
+      extra: (d?.params ?? []).filter(p => typeof p.symbolicID === 'string' && !p.symbolicID.startsWith('@') && !own.has(p.symbolicID) && p.default !== undefined)
+        .map(p => ({ id: p.symbolicID as string, def: (stereo && p.default_stereo !== undefined ? p.default_stereo : p.default) as number | boolean })),
       num,
       symbol: e.symbol,
       name: (stereo && d?.name_stereo) || d?.name || e.symbol.replace(/^HD2_/, ''),
@@ -107,7 +119,7 @@ export function buildCatalog(files: Files, source: string): Catalog {
   return { source, models, categories }
 }
 
-const KEY = 'stompdesk.catalog.v3'   // v1 grouped by the wrong numbers; v2 had no amp cab links
+const KEY = 'stompdesk.catalog.v4'   // v1 grouped by the wrong numbers; v2 had no amp cab links; v3 no .hlx ids
 
 export function saveCatalog(c: Catalog) {
   try { localStorage.setItem(KEY, JSON.stringify(c)) } catch { /* too big for this browser: keep it in memory */ }

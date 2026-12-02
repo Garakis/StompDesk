@@ -9,6 +9,7 @@ import type { Footswitch, IrInfo } from './lib/device'
 import { Footswitches } from './components/Footswitches'
 import { GlobalSettings } from './components/GlobalSettings'
 import { Snapshots } from './components/Snapshots'
+import { downloadHlx, HX_STOMP_DEVICE, HX_STOMP_XL_DEVICE, toHlx } from './lib/hlx'
 import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets, LibraryError, readSlotOrNull, type PresetClip } from './lib/library'
 import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
@@ -38,6 +39,7 @@ export default function App() {
       const d = demo ? new DemoDevice() : await UsbDevice.connect(paired)
       d.onDisconnect(why => { setDev(null); setError(why) })
       setDev(d)
+      if (import.meta.env.DEV) (window as unknown as { __sd: unknown }).__sd = d   // console access while developing
     } catch (e) {
       const msg = (e as Error).message
       if (!/No device selected/i.test(msg)) setError(msg)
@@ -410,6 +412,20 @@ function Editor({ dev }: { dev: HxDevice }) {
     })
   }
 
+  // .hlx export: from the unit's memory (a preset in the list) or from what is loaded, edits included.
+  const exportHlx = (from: 'slot' | 'loaded', i?: number) => {
+    if (!cur || !catalog) { setErr('Para exportar .hlx o app precisa dos nomes do HX Edit: carregue o catálogo antes.'); return }
+    task('Exportando…', async () => {
+      const slot = from === 'slot' ? i! : cur.preset
+      const doc = from === 'slot' ? await readSlotOrNull(dev, cur.setlist, slot) : await dev.getPresetBlob()
+      if (!doc) throw new Error(`${presetLabel(slot)} está vazio: não há o que exportar.`)
+      const name = (list[slot]?.name ?? cur.name).trim()
+      const out = toHlx(decodePreset(doc), catalog, name, dev.label.includes('XL') ? HX_STOMP_XL_DEVICE : HX_STOMP_DEVICE)
+      downloadHlx(out.doc, name)
+      setNote(`"${name}" exportado como .hlx${from === 'loaded' && cur.modified ? ', com a edição não salva' : ''}.${out.skipped.length ? ` Ficou de fora: ${out.skipped.join('; ')}.` : ''}`)
+    })
+  }
+
   const select = (i: number) => task('Trocando de preset…', async () => {
     if (!cur) return
     clearTimeout(pushTimer.current)                     // the unit drops unsaved edits on a preset change anyway
@@ -607,6 +623,7 @@ function Editor({ dev }: { dev: HxDevice }) {
                   {clip && <button className="ghost small" disabled={!!busy} onClick={() => pasteP(p.index)} title={`Colar "${clip.name}" aqui`}>📋</button>}
                   <button className={'ghost small' + (swapFrom === p.index ? ' on' : '')} disabled={!!busy}
                     onClick={() => (swapFrom === p.index ? setSwapFrom(null) : swapP(p.index))} title={swapFrom === null ? 'Trocar de lugar com outro' : 'Trocar com este'}>⇄</button>
+                  <button className="ghost small" disabled={!!busy} onClick={() => exportHlx('slot', p.index)} title="Exportar como .hlx (como está gravado na pedaleira)">⤓</button>
                   <button className="ghost small danger" disabled={!!busy} onClick={() => clearP(p.index)} title="Apagar">✕</button>
                 </span>
               )}
@@ -651,6 +668,8 @@ function Editor({ dev }: { dev: HxDevice }) {
             })}>Recarregar</button>
             <button className="ghost" disabled={!!busy || !list.length} onClick={backup}
               title="Baixa todos os presets do setlist como estão gravados na pedaleira, mais a lista de IRs. Não muda nada na pedaleira.">Backup</button>
+            <button className="ghost" disabled={!!busy} onClick={() => exportHlx('loaded')}
+              title="Baixa o preset carregado como .hlx, o arquivo do HX Edit, com a edição não salva se houver">Exportar .hlx</button>
             <button className="ghost" disabled={!!busy} onClick={() => restoreInput.current?.click()}
               title="Escolhe um backup do StompDesk e grava os presets de volta nos slots.">Restaurar…</button>
             <button className="ghost" disabled={!!busy} onClick={() => setGlobalsOpen(true)}
