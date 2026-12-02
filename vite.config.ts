@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
@@ -18,4 +19,6 @@ function dropLocalCatalog(): Plugin {
   }
 }
 
-export default defineConfig({ plugins: [react(), dropLocalCatalog()], server: { port: 5199 } })
+export default defineConfig({ plugins: [react(), dropLocalCatalog()], server: { port: 5199 },
+  test: { setupFiles: ['src/lib/__tests__/setup.ts'] },
+})
