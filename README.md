@@ -48,7 +48,7 @@ O mapa completo dos comandos, tirado do binário do HX Edit 3.82, está em [docs
 
 ## Medidor da entrada (stomp-meter)
 
-Um programinha para macOS, em `helper/stomp-meter`, abre os 8 canais da HX Stomp pelo Core Audio e manda o pico e o RMS de cada um, umas 10 vezes por segundo, para o app por um WebSocket em `127.0.0.1:7425`. Só esses números saem dele: nada é gravado. Só aceita páginas do próprio computador (localhost) e o app publicado (`https://stompdesk.vercel.app`); outra origem só com `--allow-origin`.
+Um programinha para macOS, em `helper/stomp-meter`, abre os 8 canais da HX Stomp pelo Core Audio e manda o pico e o RMS de cada um, umas 10 vezes por segundo, para o app por um WebSocket em `127.0.0.1:7425`. Só esses números saem dele: nada é gravado. Só aceita páginas do próprio computador (localhost) e o app publicado (`https://stomp-desk.vercel.app`); outra origem só com `--allow-origin`.
 
 ```bash
 npm run meter

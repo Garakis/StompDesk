@@ -28,8 +28,8 @@ var port: UInt16 = 7425
 var listOnly = false
 var demo = false
 var extraOrigins: [String] = []
-/** Where the app is published. Confirm after the first Vercel deploy; other hosts need --allow-origin. */
-let publishedOrigins = ["https://stompdesk.vercel.app"]
+/** Where the app is published (Vercel project stomp-desk); other hosts need --allow-origin. */
+let publishedOrigins = ["https://stomp-desk.vercel.app"]
 do {
     var it = CommandLine.arguments.dropFirst().makeIterator()
     while let a = it.next() {
