@@ -83,7 +83,7 @@ export function Snapshots({ preset, current, busy, model, label, onRecall, onRen
             return (
               <tr key={'b' + b.index} className={differs(vals) ? 'changes' : ''}>
                 <td className="small">{label(b.modelId)}</td>
-                {vals.map((v, i) => <td key={i} className="small">{v === null ? '-' : v ? '● ligado' : '○ desligado'}</td>)}
+                {vals.map((v, i) => <td key={i} className="small">{v === null ? '-' : <span className={'onoff' + (v ? ' on' : '')}>{v ? 'Ligado' : 'Desligado'}</span>}</td>)}
               </tr>
             )
           })}

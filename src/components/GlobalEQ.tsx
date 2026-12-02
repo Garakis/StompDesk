@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ask } from '../ui/overlay'
 import type { HxDevice } from '../lib/device'
 import { F32 } from '../lib/msgpack'
 import { EQ_ENABLED_ID, EQ_FIRST_ID, EQ_PARAMS, eqResponse, formatEq, type GlobalEq } from '../lib/eq'
@@ -53,7 +54,7 @@ export function GlobalEQ({ dev }: { dev: HxDevice }) {
         <span className="muted small">Vale para as saídas da pedaleira, em todos os presets.</span>
         <div className="spacer" />
         <button className="ghost small" disabled={busy}
-          onClick={() => { if (window.confirm('Voltar o Global EQ ao padrão de fábrica? Os valores atuais se perdem.')) run(() => dev.resetGlobalEQ()) }}>Padrão de fábrica</button>
+          onClick={async () => { if (await ask.confirm({ title: 'Voltar o Global EQ ao padrão de fábrica?', body: 'Os valores atuais se perdem.', confirm: 'Voltar ao padrão', danger: true })) run(() => dev.resetGlobalEQ()) }}>Padrão de fábrica</button>
       </div>
       <svg className={'geq-curve' + (eq.enabled ? '' : ' off')} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Curva de resposta do Global EQ">
         {[100, 1000, 10000].map(f => <line key={f} x1={xOf(f)} x2={xOf(f)} y1={0} y2={H} className="geq-grid" />)}

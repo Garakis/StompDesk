@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
+import { Icon } from '../ui/Icon'
 import type { Catalog, ModelDef } from '../lib/catalog'
 import type { Favorite } from '../lib/favorites'
 
-const FAV = '★ Favoritos'
+const FAV = 'Favoritos'
 
 /** Choose a model from the user's HX Edit catalog, by group or by name. */
 export function ModelPicker({ catalog, title, current, only, onPick, onClose, favorites, onPickFavorite, onRenameFavorite, onDeleteFavorite, onExportFavorites, onImportFavorites }: {
@@ -70,11 +71,11 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
                       <span>{f.name}</span>
                       <span className="muted small">{catalog.models[f.model]?.name ?? `id ${f.model}`}{f.cab !== undefined ? ' + cab' : ''}{f.enabled ? '' : ' · desligado'}</span>
                     </button>
-                    <button className="ghost small" title="Renomear" onClick={() => onRenameFavorite?.(f)}>✎</button>
-                    <button className="ghost small" title="Tirar dos favoritos" onClick={() => onDeleteFavorite?.(f)}>✕</button>
+                    <button className="icon-btn" title="Renomear" onClick={() => onRenameFavorite?.(f)}><Icon name="pencil" /></button>
+                    <button className="icon-btn" title="Tirar dos favoritos" onClick={() => onDeleteFavorite?.(f)}><Icon name="trash" /></button>
                   </li>
                 ))}
-                {!favorites!.length && <li className="muted">Nenhum favorito ainda. No painel de um bloco, use "★ Favoritar".</li>}
+                {!favorites!.length && <li className="muted">Nenhum favorito ainda. No menu de um bloco, use "Salvar nos favoritos".</li>}
               </ul>
               <div className="fav-actions">
                 <button className="ghost small" disabled={!favorites!.length} onClick={onExportFavorites}>Exportar arquivo</button>
@@ -87,7 +88,7 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
           <ul className="picker-list">
             {q && favList.map(f => (
               <li key={'fav' + f.id}>
-                <button onClick={() => onPickFavorite?.(f)}><span>★ {f.name}</span><span className="muted small">favorito</span></button>
+                <button onClick={() => onPickFavorite?.(f)}><span className="with-icon"><Icon name="star" size={13} />{f.name}</span><span className="muted small">favorito</span></button>
               </li>
             ))}
             {list.map(m => (

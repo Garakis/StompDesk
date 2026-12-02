@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icon } from '../ui/Icon'
 import { FS_COLORS, type Footswitch } from '../lib/device'
 
 // Approximate swatches for the LED colours (index 0 = automatic, follows the block).
@@ -58,7 +59,7 @@ function FsCard({ f, busy, blockName, onName, onColor, onMomentary, onUnassign }
           <li key={k}>
             {a.kind === 'bypass'
               ? <><span>Liga/desliga <b>{blockName(a.block)}</b></span>
-                  <button className="ghost small" disabled={busy} title="Tirar deste footswitch" onClick={() => onUnassign(f.index, a.block)}>✕</button></>
+                  <button className="ghost small" disabled={busy} title="Tirar deste footswitch" onClick={() => onUnassign(f.index, a.block)}><Icon name="x" size={13} /></button></>
               : <span className="muted">Parâmetro <b>{a.label}</b> de {blockName(a.block)}</span>}
           </li>
         ))}
