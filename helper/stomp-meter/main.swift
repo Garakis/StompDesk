@@ -28,6 +28,8 @@ var port: UInt16 = 7425
 var listOnly = false
 var demo = false
 var extraOrigins: [String] = []
+/** Where the app is published. Confirm after the first Vercel deploy; other hosts need --allow-origin. */
+let publishedOrigins = ["https://stompdesk.vercel.app"]
 do {
     var it = CommandLine.arguments.dropFirst().makeIterator()
     while let a = it.next() {
@@ -136,11 +138,11 @@ final class Server {
     private let q = DispatchQueue(label: "stomp-meter.ws")
     var hello: String = #"{"t":"waiting"}"#
 
-    /** Pages from this machine (the dev server, a local build) and any origin given with --allow-origin. */
+    /** Pages from this machine (the dev server, a local build), the published app and any origin given with --allow-origin. */
     static func allowed(_ origin: String?) -> Bool {
         guard let o = origin, let u = URL(string: o), let h = u.host else { return true }   // no Origin: not a browser page
         if ["localhost", "127.0.0.1", "[::1]", "::1"].contains(h) || h.hasSuffix(".localhost") { return true }
-        return extraOrigins.contains(o)
+        return publishedOrigins.contains(o) || extraOrigins.contains(o)
     }
 
     func start() throws {

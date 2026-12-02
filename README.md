@@ -46,7 +46,7 @@ O mapa completo dos comandos, tirado do binário do HX Edit 3.82, está em [docs
 
 ## Medidor da entrada (stomp-meter)
 
-Um programinha para macOS, em `helper/stomp-meter`, abre os 8 canais da HX Stomp pelo Core Audio e manda o pico e o RMS de cada um, umas 10 vezes por segundo, para o app por um WebSocket em `127.0.0.1:7425`. Só esses números saem dele: nada é gravado. Só aceita páginas do próprio computador (localhost); outra origem só com `--allow-origin`.
+Um programinha para macOS, em `helper/stomp-meter`, abre os 8 canais da HX Stomp pelo Core Audio e manda o pico e o RMS de cada um, umas 10 vezes por segundo, para o app por um WebSocket em `127.0.0.1:7425`. Só esses números saem dele: nada é gravado. Só aceita páginas do próprio computador (localhost) e o app publicado (`https://stompdesk.vercel.app`); outra origem só com `--allow-origin`.
 
 ```bash
 npm run meter
@@ -78,6 +78,14 @@ npm test
 ```
 
 Use Chrome ou Edge no desktop (WebUSB). Feche o HX Edit antes de conectar: só um programa por vez segura a interface USB. WebUSB só funciona em `localhost` ou HTTPS.
+
+## Publicar (Vercel)
+
+O app é estático: o Vercel builda a partir do repositório com o `vercel.json` (Vite, `npm ci`, `npm run build`, saída em `dist`). WebUSB pede HTTPS, que o Vercel já dá.
+
+O `public/catalog.local.json` é dado da Line 6 e **não pode ir para o site**. Ele está no `.gitignore` e no `.vercelignore`, e o build o apaga de `dist` mesmo quando ele existe na pasta (plugin `drop-local-catalog` no `vite.config.ts`). No site publicado, cada pessoa carrega o catálogo do próprio HX Edit pelo "Carregar do HX Edit…".
+
+Se o endereço publicado mudar, atualize `publishedOrigins` em `helper/stomp-meter/main.swift`.
 
 ## Estrutura
 
