@@ -1134,7 +1134,7 @@ function NamPanel({ block, irs, captures, before, onModel }: {
               {cap.loudness !== undefined ? <>, loudness {cap.loudness.toFixed(1)} dB, levada a -18 dB</> : ''}</>}
         </span>
       </div>
-      <CaptureMeter capture={cap ?? undefined} inputDb={inputDb} before={before} />
+      {cap !== null && <CaptureMeter capture={cap ?? undefined} inputDb={inputDb} before={before} />}
     </div>
   )
 }

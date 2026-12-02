@@ -127,8 +127,9 @@ button.link { background: none; border: none; padding: 0; color: var(--hi); text
 .lib-empty { padding: 10px; color: var(--text3); font-size: 12px; }
 
 /* Preset bar */
-.preset-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 20px; padding: 14px 0 12px; margin-bottom: 4px; background: linear-gradient(var(--bg) 85%, transparent); }
-.preset-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.preset-bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; gap: 20px; padding: 14px 0 12px; margin-bottom: 4px; background: linear-gradient(var(--bg) calc(100% - 10px), transparent); }
+.preset-title { display: flex; align-items: center; gap: 10px; min-width: 160px; flex: 1 1 160px; }
+.preset-title .dirty, .preset-title .slot-badge { flex: none; }
 .slot-badge { font-family: var(--mono); font-size: 12px; color: var(--text2); border: 1px solid var(--line2); border-radius: 5px; padding: 2px 6px; flex: none; }
 .preset-title h1 { font-size: 20px; color: var(--hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--amber); flex: none; }

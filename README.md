@@ -33,7 +33,7 @@ Editor no navegador para a Line 6 HX Stomp / HX Stomp XL, feito em React + TypeS
   - **Global Settings do HXtra** (IDs 204 a 229): BPM, Breathing Line, Tuner, FS1 a FS5 Hold, FS6 a FS10 Function, Tap LED, cores de preset, Path A Out e uso de DSP. Só leitura: o firmware recusa gravá-las pelo USB (testado).
   - **Nomes reais** dos modelos (Deez One Mod vira Boss DS-1 Mod), opção no menu ⋯, com a tabela do HXtra.
   O app detecta sozinho se esses comandos existem; num firmware stock esses painéis somem. O HXtra é reconhecido pela resposta à configuração 204, que um firmware stock recusa.
-- **Medidor de nível** pelo áudio USB da HX Stomp (ela aparece no computador como interface de 8 canais): saída principal (USB 1/2; o Chrome só entrega dois canais da pedaleira, então a entrada limpa, no USB 7, ainda não aparece), com pico, RMS, pico retido e aviso de clip, de -60 a 0 dBFS como no Helix Native. O navegador pede permissão de microfone e o processamento de voz dele fica desligado. No bloco NAM, o mesmo sinal vira o nível que chega na captura, na escala dela: pico da entrada mais o Input mais a correção, comparado com a faixa em que a captura foi treinada (acima de 0 dBFS ela está fora do que aprendeu).
+- **Medidor de nível** pelo áudio USB da HX Stomp (ela aparece no computador como interface de 8 canais): guitarra na entrada, antes dos blocos (USB 7), e saída principal (USB 1/2). O Chrome só abre dois canais de uma entrada de áudio, então a entrada limpa precisa do `stomp-meter` (abaixo); sem ele, o app mede só a saída, com pico, RMS, pico retido e aviso de clip, de -60 a 0 dBFS como no Helix Native. O navegador pede permissão de microfone e o processamento de voz dele fica desligado. No bloco NAM, o mesmo sinal vira o nível que chega na captura, na escala dela: pico da entrada mais o Input mais a correção, comparado com a faixa em que a captura foi treinada (acima de 0 dBFS ela está fora do que aprendeu).
 - Nomes reais dos modelos e dos parâmetros, com faixa e unidade, lidos do HX Edit instalado na sua máquina (veja abaixo).
 - Salvar na memória da pedaleira (0x47), trocar de snapshot (0x58) e mexer num knob ao vivo (0x1e): mapeados do HX Edit e testados numa HX Stomp.
 - Modo demo, que simula uma pedaleira para testar sem hardware.
@@ -43,6 +43,20 @@ O mapa completo dos comandos, tirado do binário do HX Edit 3.82, está em [docs
 ## O que não faz (ainda)
 
 - Knobs inteiros e liga/desliga ainda não foram testados no 0x1e; por enquanto vão pelo edit buffer inteiro.
+
+## Medidor da entrada (stomp-meter)
+
+Um programinha para macOS, em `helper/stomp-meter`, abre os 8 canais da HX Stomp pelo Core Audio e manda o pico e o RMS de cada um, umas 10 vezes por segundo, para o app por um WebSocket em `127.0.0.1:7425`. Só esses números saem dele: nada é gravado. Só aceita páginas do próprio computador (localhost); outra origem só com `--allow-origin`.
+
+```bash
+npm run meter
+```
+
+Compila com o `swiftc` das Command Line Tools e roda. Na primeira vez o macOS pede acesso ao microfone para o Terminal. Com ele rodando, o botão Medidor do app usa os 8 canais; se ele fecha, o app volta para o que o Chrome abre. Ele espera a pedaleira aparecer e reabre sozinho se ela for desligada e religada.
+
+- `helper/stomp-meter/stomp-meter --list` lista as entradas de áudio.
+- `--device "nome"` escolhe outra entrada (para testar sem a pedaleira, por exemplo o microfone do Mac).
+- `--demo` não abre áudio: inventa 8 canais, com uma palhetada a cada 2 s no canal 7 e a saída em 1/2.
 
 ## Catálogo de modelos
 

@@ -134,8 +134,10 @@ export class DemoDevice implements HxDevice {
     NAMES[preset] = name
     this.emit()
   }
-  private samples = new Map<number, Float32Array>()
-  private irs = [{ slot: 0, name: 'Demo 2x12 Room', md5: '0'.repeat(32) }, { slot: 1, name: 'Demo 4x12 Close', md5: 'f'.repeat(32) }]
+  // slot 3 holds a made-up NAM capture: only its header, as HXtra's converter writes it (made at 15 dBu, loudness -10 dB)
+  private samples = new Map<number, Float32Array>([[2, Float32Array.from([0.5, -0.5, 3, 1, 1871 / 1024, 10 ** (-15 / 20), 10 ** ((-18 + 10) / 20), 0])]])
+  private irs = [{ slot: 0, name: 'Demo 2x12 Room', md5: '0'.repeat(32) }, { slot: 1, name: 'Demo 4x12 Close', md5: 'f'.repeat(32) },
+    { slot: 2, name: 'Demo Plexi NAM', md5: 'demo-capture-plexi' }]
   async readIR(slot: number) { return this.samples.get(slot) ?? new Float32Array(2048) }
   async listIRs() { return this.irs.map(i => ({ ...i })) }
   async uploadIR(slot: number, name: string, samples: Float32Array) {
