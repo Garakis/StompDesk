@@ -16,7 +16,7 @@ import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
 import {
-  clearSlot, decodePreset, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, setEnabled, setParam, slotFree, typedParam,
+  clearSlot, decodePreset, readJunctions, setJunctionAttach, setJunctionParam, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, setEnabled, setParam, typedParam,
   CONTROL_SOURCES, SRC_MIDI, type ControllerAssignment,
   type Block, type Preset,
 } from './lib/preset'
@@ -28,6 +28,7 @@ import { useLabels } from './useLabels'
 import { Icon } from './ui/Icon'
 import { ask, contextMenu, MenuButton, OverlayHost, toast, type MenuItem } from './ui/overlay'
 import { Library } from './components/Library'
+import { Chain } from './components/Chain'
 import { catalogFromFiles, clearCatalog, fetchLocalCatalog, formatValue, loadSavedCatalog, saveCatalog, type Catalog, type ModelDef, type ParamDef } from './lib/catalog'
 
 type Led = { rgb: string; mode: number }
@@ -473,6 +474,10 @@ function Editor({ dev }: { dev: HxDevice }) {
   })
 
   const move = (from: number, to: number) => task('Movendo bloco…', async () => {
+    // only a real block into an empty place: a move from an empty slot or onto a block was seen to
+    // leave the unit's live state broken until a power cycle
+    const src = blocks.find(b => b.index === from), dst = blocks.find(b => b.index === to)
+    if (!src || src.empty || !dst || !dst.empty) return
     await flush.current()
     quietUntil.current = Date.now() + 2500
     await dev.moveBlock(from, to)
@@ -643,7 +648,10 @@ function Editor({ dev }: { dev: HxDevice }) {
 
   const reloadAll = () => task('Recarregando…', async () => { await reload(); if (cur) setList(await dev.presetList(cur.setlist)); loadIrs() })
   const [tab, setTab] = useState<'block' | 'snapshots' | 'footswitches'>('block')
-  useEffect(() => { if (sel !== null) setTab('block') }, [sel])
+  const [junctionSel, setJunctionSel] = useState<'split' | 'join' | null>(null)
+  useEffect(() => { if (sel !== null) { setTab('block'); setJunctionSel(null) } }, [sel])
+  useEffect(() => { setJunctionSel(null) }, [cur?.preset])
+  const junctions = preset ? readJunctions(preset) : {}
   const catalogInput = useRef<HTMLInputElement>(null)
   const loadCatalog = async (files: FileList | null) => {
     if (!files?.length) return
@@ -731,19 +739,28 @@ function Editor({ dev }: { dev: HxDevice }) {
           </div>
         )}
 
-        <Chain blocks={blocks} sel={sel} onSelect={setSel} onMove={move} label={labels.label} color={color}
+        <Chain blocks={blocks} split={junctions.split} join={junctions.join} sel={junctionSel ?? sel}
+          onSelect={s => { if (s === 'split' || s === 'join') { setJunctionSel(s); setSel(null); setTab('block') } else { setJunctionSel(null); setSel(s) } }}
+          onMove={move} label={labels.label} color={color}
           group={id => (id !== undefined ? catalog?.models[id]?.group : undefined)}
+          symbol={id => (id !== undefined ? catalog?.models[id]?.symbol : undefined)}
           onToggle={toggleBlock} menuFor={demo ? undefined : blockMenu}
           onAdd={catalog ? b => setPicking({ index: b.index }) : undefined} />
 
         <div className="panel">
           <div className="panel-tabs" role="tablist">
-            {([['block', selected && !selected.empty ? labels.label(selected.modelId) : 'Bloco'], ['snapshots', 'Snapshots'], ['footswitches', 'Footswitches']] as const).map(([k, t]) => (
+            {([['block', junctionSel === 'split' ? 'Split' : junctionSel === 'join' ? 'Join' : selected && !selected.empty ? labels.label(selected.modelId) : 'Bloco'], ['snapshots', 'Snapshots'], ['footswitches', 'Footswitches']] as const).map(([k, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
             ))}
           </div>
           <div className="panel-body">
-            {tab === 'block' && (selected && !selected.empty ? (
+            {tab === 'block' && junctionSel && preset && (
+              <JunctionPanel which={junctionSel} preset={preset} blocks={blocks}
+                model={id => (id !== undefined ? catalog?.models[id] : undefined)}
+                onAttach={(w, a) => edit(p => setJunctionAttach(p, w, a))}
+                onParam={(w, k, v) => edit(p => setJunctionParam(p, w, k, v))} />
+            )}
+            {tab === 'block' && !junctionSel && (selected && !selected.empty ? (
               <Inspector key={`${selected.index}-${selected.modelId}`} block={selected} label={labels.label(selected.modelId)}
                 color={color(selected.modelId)} defs={selected.modelId !== undefined ? catalog?.models[selected.modelId]?.params : undefined}
                 symbol={selected.modelId !== undefined ? catalog?.models[selected.modelId]?.symbol : undefined}
@@ -860,61 +877,6 @@ function presetLabel(i: number) {
 
 const HUES = [8, 32, 200, 140, 270, 330, 50, 180, 100, 230]
 const hue = (kind?: number) => HUES[(kind ?? 0) % HUES.length]
-
-function Chain({ blocks, sel, onSelect, onMove, onToggle, onAdd, label, color, group, menuFor }: {
-  blocks: Block[]; sel: number | null; onSelect: (i: number) => void; onMove: (from: number, to: number) => void
-  onToggle: (b: Block) => void; onAdd?: (b: Block) => void
-  label: (id?: number) => string; color: (id?: number) => string | undefined; group: (id?: number) => string | undefined
-  menuFor?: (b: Block) => MenuItem[]
-}) {
-  const [drag, setDrag] = useState<number | null>(null)
-  const usedB = blocks.some(b => b.path === 1 && !b.empty)
-  const rows: (0 | 1)[] = usedB || drag !== null ? [0, 1] : [0]
-  return (
-    <div className={'chain' + (drag !== null ? ' dragging' : '')}>
-      {rows.map(path => (
-        <div key={path} className={'lane' + (path === 1 && !usedB ? ' lane-ghost' : '')}>
-          <div className="node" title={path === 0 ? 'Entrada A' : 'Entrada B'}>{path === 0 ? 'A' : 'B'}</div>
-          {blocks.filter(b => b.path === path).map(b => {
-            const free = slotFree(blocks, path, b.slot)
-            const canDrop = drag !== null && b.empty && free
-            if (b.empty) {
-              return (
-                <div key={b.index} className={'tile empty' + (canDrop ? ' drop' : '') + (!free ? ' taken' : '') + (onAdd && free ? ' addable' : '')}
-                  onDragOver={e => { if (canDrop) e.preventDefault() }}
-                  onDrop={() => { if (drag !== null && canDrop) onMove(drag, b.index); setDrag(null) }}
-                  onClick={() => onAdd && free && onAdd(b)}
-                  title={free ? (onAdd ? `Adicionar bloco em ${path ? 'B' : 'A'}${b.slot + 1}` : `Posição ${b.slot + 1} livre`) : `Posição ${b.slot + 1} usada no outro caminho`}>
-                  {onAdd && free ? <Icon name="plus" /> : <span className="tile-pos">{b.slot + 1}</span>}
-                </div>
-              )
-            }
-            return (
-              <div key={b.index}
-                className={'tile' + (sel === b.index ? ' sel' : '') + (!b.enabled ? ' off' : '')}
-                style={blockStyle(color(b.modelId), b.kind)}
-                draggable
-                onDragStart={() => setDrag(b.index)}
-                onDragEnd={() => setDrag(null)}
-                onClick={() => onSelect(b.index)}
-                onDoubleClick={() => onToggle(b)}
-                onContextMenu={menuFor ? e => { onSelect(b.index); contextMenu(e, menuFor(b), `b${b.index}`) } : undefined}
-                title={`${label(b.modelId)}. Duplo clique liga e desliga.`}>
-                <span className="tile-top">
-                  <span className="tile-cat">{group(b.modelId) ?? `tipo ${b.kind}`}</span>
-                  <button className="tile-power" title={b.enabled ? 'Desligar' : 'Ligar'} onClick={e => { e.stopPropagation(); onToggle(b) }} />
-                </span>
-                <span className="tile-name">{label(b.modelId)}</span>
-              </div>
-            )
-          })}
-          <div className="node out" title={path === 0 ? 'Saída A' : 'Saída B'}>{path === 0 ? 'A' : 'B'}</div>
-        </div>
-      ))}
-      {!usedB && drag === null && <p className="chain-hint">Caminho B vazio: arraste um bloco para baixo para usá-lo. Os dois caminhos dividem as 8 posições.</p>}
-    </div>
-  )
-}
 
 function Inspector({ block, label, color, defs, symbol, group, onRename, onParam, onToggle, onRemove, onSwap, cabName, cabDefs, onCabParam, onSwapCab, onRemoveCab, footswitch, onFootswitch, ctl, cabCtl, onFavorite }: {
   block: Block; label: string; color?: string; defs?: ParamDef[]; symbol?: string; group?: string; onRename: (n: string) => void
@@ -1080,3 +1042,47 @@ function blockStyle(color: string | undefined, kind?: number): React.CSSProperti
   if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
   return { '--h': Math.round(((h * 60) + 360) % 360), '--c': color } as React.CSSProperties
 }
+
+/**
+ * The split or the join: where path B leaves or comes back (written through the edit buffer, as
+ * checked on a unit) and the junction's own knobs.
+ */
+function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
+  which: 'split' | 'join'; preset: Preset; blocks: Block[]; model: (id?: number) => ModelDef | undefined
+  onAttach: (w: 'split' | 'join', attach: number) => void; onParam: (w: 'split' | 'join', k: number, v: number | boolean) => void
+}) {
+  const j = readJunctions(preset)
+  const me = j[which] as Junction | undefined
+  if (!me) return <div className="empty-state"><p className="muted">Este preset não tem {which}.</p></div>
+  const m = model(me.model)
+  const bPos = blocks.filter(b => b.path === 1 && !b.empty).map(b => b.slot)
+  const first = bPos.length ? Math.min(...bPos) : 8, last = bPos.length ? Math.max(...bPos) : -1
+  const s = (j.split?.attach ?? 1) - 1, e = (j.join?.attach ?? 9) - 1
+  // a boundary b (0..8) is "before position b+1"; B's blocks must stay between split and join
+  const options = which === 'split'
+    ? Array.from({ length: 8 }, (_, b) => b).filter(b => b <= first && b < e)
+    : Array.from({ length: 9 }, (_, b) => b).filter(b => b > last && b > s)
+  const name = (b: number) => (b === 8 ? 'a saída' : `a posição ${b + 1}`)
+  return (
+    <div className="inspector junction-panel">
+      <div className="insp-head">
+        <span className={'junction static' + (which === 'split' ? '' : ' join')} />
+        <span className="rename static">{which === 'split' ? 'Split' : 'Join'}</span>
+        <span className="insp-meta">{m?.name ?? m?.symbol ?? ''}</span>
+        <div className="spacer" />
+        <label className="mini-select" title={which === 'split' ? 'Onde o caminho B sai do A' : 'Onde o caminho B volta para o A'}>
+          <span>{which === 'split' ? 'Sai antes de' : 'Volta antes de'}</span>
+          <select value={(which === 'split' ? s : e)} onChange={ev => onAttach(which, Number(ev.target.value) + 1)}>
+            {options.map(b => <option key={b} value={b}>{name(b)}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="params">
+        {me.values.map((v, k) => <Param key={k} k={k} v={v} def={m?.params[k]} onChange={x => onParam(which, k, x)} />)}
+        {!me.values.length && <p className="muted">Sem parâmetros.</p>}
+      </div>
+      <p className="muted small junction-note">O caminho B tem {bPos.length} bloco{bPos.length === 1 ? '' : 's'}, entre {name(s)} e {name(e)}.</p>
+    </div>
+  )
+}
+

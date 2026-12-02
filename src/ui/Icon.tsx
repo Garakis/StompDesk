@@ -31,6 +31,23 @@ const PATHS: Record<string, string> = {
   alert: 'M8 2.5l6 11H2z M8 6.5v3 M8 11.5h.01',
   info: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z M8 7.5V11 M8 5h.01',
   cable: 'M2.5 8h3 M10.5 8h3 M5.5 5.5h5v5h-5z',
+  // block categories
+  catDist: 'M2 10.5l2.5-5 2 6.5 2.5-7 2 6.5 2.5-4.5',
+  catDyn: 'M2 4h12 M4 13V7 M8 13V5.5 M12 13V8.5',
+  catEq: 'M2 11c2.5 0 2.5-6 5-6s2.5 6 5 6c1 0 1.5-1.5 2-2',
+  catMod: 'M1.5 8c1.6-4.5 3.4-4.5 5 0s3.4 4.5 5 0 2-3 3-3',
+  catDelay: 'M3 4.5v7 M7 5.5v5 M10.5 6.5v3 M13.5 7.5v1',
+  catReverb: 'M3 7v2 M5.5 5a4 4 0 0 1 0 6 M8.5 3.5a6.5 6.5 0 0 1 0 9 M11.5 2a9 9 0 0 1 0 12',
+  catPitch: 'M6 12a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0V3.5l7.5-1.5v8.5 M13.5 10.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0',
+  catFilter: 'M1.5 5.5h6.5c3 0 3.5 7 6.5 7',
+  catWah: 'M2.5 12.5h11 M3.5 12.5l9-6 M11 5l2.5 1.5',
+  catAmp: 'M2 4h12v9H2z M2 7h12 M4.5 5.5h.01 M7 5.5h.01 M9.5 5.5h.01 M5 10h6',
+  catPreamp: 'M2.5 5h11v6h-11z M5 8h.01 M8 8h.01 M11 8h.01',
+  catCab: 'M3 2h10v12H3z M8 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M8 4.3h.01',
+  catVolume: 'M2.5 6h2.5L8.5 3v10L5 10H2.5z M11 6a3 3 0 0 1 0 4 M12.8 4.3a5.5 5.5 0 0 1 0 7.4',
+  catLoop: 'M2 6h10l-2.2-2.2 M14 10H4l2.2 2.2',
+  catIr: 'M1.5 12h3l1.5-9 1.5 9h7',
+  catBlock: 'M4 4h8v8H4z',
 }
 
 export type IconName = keyof typeof PATHS

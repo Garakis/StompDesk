@@ -181,3 +181,10 @@ O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
 - **Firmware:** a seção 7 chave 35 é a versão da pedaleira, não a do arquivo.
 - **Na pedaleira (2026-12-02):** o `MCK Mega CHORUS.hlx` montado pelo app saiu idêntico, byte a byte, ao documento que o HX Edit tinha gravado ao importar o mesmo arquivo. Gravado no preset 126, conferido, carregado sem erro e o 126 devolvido como estava.
 
+## Caminho B, split e join (testado numa HX Stomp, 2026-12-02)
+
+- Os caminhos A e B têm 8 posições cada; o limite é de 8 blocos no total. Um bloco em A5 e outro em B5 convivem (movido com 0x2b de A6 para B5, embaixo de A5 ocupado).
+- Mover um bloco para o B faz a pedaleira posicionar o split e o join sozinha (no teste: antes da posição 5 e na saída). Um bloco criado direto no B com 0x28 deixa os dois em 0.
+- O split (slot 10, chave 15) e o join (slot 19, chave 17) mudam pela escrita do edit buffer (0x15): posição (chave 13) e valores (chave 7) voltam como foram escritos.
+- **Cuidado:** um 0x2b para uma posição ocupada foi recusado (-1) e o bloco de origem sumiu; um 0x2b seguinte, de um lugar vazio, deixou o estado ao vivo da pedaleira quebrado (todo preset carregado vinha com restos do teste) até desligar e religar. A memória não foi afetada. O app só manda 0x2b de um bloco para um lugar vazio.
+

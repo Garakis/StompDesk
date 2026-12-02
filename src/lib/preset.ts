@@ -267,3 +267,38 @@ export function readSnapshots(p: Preset): SnapshotInfo[] {
     }
   })
 }
+
+/**
+ * Where path B leaves and comes back, and the split / join settings. Slot 10 holds the split
+ * (body key 15) and slot 19 the join (key 17): {8 model, 13 attach, 10 enabled, 7 {4 values}}.
+ * `attach` is the slot the junction sits before, 1..9 (9 = before the output); as a position on
+ * the row that is attach - 1, so path B's blocks sit at positions split..join-1. Checked on a unit:
+ * moving a block from A to B makes the unit set them itself, and writing them through the edit
+ * buffer is taken as written.
+ */
+export interface Junction { which: 'split' | 'join'; attach: number; model?: number; enabled: boolean; values: MP[] }
+
+function junctionBody(p: Preset, which: 'split' | 'join'): Map<MP, MP> | undefined {
+  const e = blockList(p)[which === 'split' ? 10 : 19]
+  const b = get(get(e, 20), which === 'split' ? 15 : 17)
+  return b instanceof Map ? b : undefined
+}
+
+export function readJunctions(p: Preset): { split?: Junction; join?: Junction } {
+  const one = (which: 'split' | 'join'): Junction | undefined => {
+    const b = junctionBody(p, which)
+    if (!b) return undefined
+    const vals = get(b.get(7), 4)
+    return { which, attach: num(b.get(13)) ?? 0, model: num(b.get(8)), enabled: b.get(10) !== false, values: Array.isArray(vals) ? vals : [] }
+  }
+  return { split: one('split'), join: one('join') }
+}
+
+export function setJunctionAttach(p: Preset, which: 'split' | 'join', attach: number) {
+  junctionBody(p, which)?.set(13, attach)
+}
+
+export function setJunctionParam(p: Preset, which: 'split' | 'join', k: number, value: number | boolean) {
+  const vals = get(junctionBody(p, which)?.get(7), 4)
+  if (Array.isArray(vals) && k < vals.length) vals[k] = typedParam(vals[k], value)
+}

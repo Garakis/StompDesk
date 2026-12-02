@@ -5,7 +5,7 @@ Editor no navegador para a Line 6 HX Stomp / HX Stomp XL, feito em React + TypeS
 ## O que faz
 
 - Lista os presets do setlist atual e troca de preset (`0x14`, librarian `0x01`).
-- Lê o edit buffer (`0x16`) e mostra a cadeia: caminho A e B, 8 posições compartilhadas.
+- Lê o edit buffer (`0x16`) e mostra a cadeia em grade, como no Cortex Control: blocos com ícone da categoria, caminho A e caminho B, cada um com 8 posições e até 8 blocos no total. O caminho B sai e volta por dois pontos (split e join); clicando neles, o painel mostra onde o B sai e volta e os ajustes de cada um (balance; nível, pan e polaridade).
 - Liga/desliga blocos, mexe nos parâmetros e remove blocos; as edições vão para o edit buffer (`0x15`) com debounce de 350 ms.
 - Move blocos arrastando (`0x2b`).
 - Troca o modelo de um bloco e adiciona blocos em posições vazias, com um navegador de modelos por categoria (`0x28`); liga e desliga ao vivo (`0x29`).
