@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { buildCatalog } from '../catalog'
 import { makeBlob } from '../demo'
 import { toHlx } from '../hlx'
+import { fromHlx, HlxError } from '../hlxImport'
+import { readBlocks, readControllers, readSnapshots } from '../preset'
 import { F32, Str, type MP } from '../msgpack'
 import { decodePreset } from '../preset'
 
@@ -14,6 +16,8 @@ function catalog() {
   sym[39] = { symbol: 'HD2_AmpUSDeluxeNrm', parameters: ['Drive', 'Bass', 'Mid', 'Treble', 'Presence', 'ChVol', 'Master', 'Sag', 'Hum', 'Ripple', 'Bias', 'BiasX'] }
   sym[80] = { symbol: 'HD2_DelaySimpleDelayMono', parameters: ['Time', 'Feedback', 'Mix', 'Level', 'SyncSelect1', 'TempoSync1'] }
   sym[491] = { symbol: 'HD2_ReverbGlitzStereo', parameters: ['Decay', 'Predelay', 'LowCut', 'HighCut', 'Mix', 'Level', 'Delay', 'Rate', 'Depth', 'Xover', 'Mod Mix', 'TempoSync1', 'SyncSelect1'] }
+  sym[257] = { symbol: 'HD2_AppDSPFlowSplitY', parameters: ['BalanceA', 'BalanceB', 'bypass'] }
+  sym[151] = { symbol: 'HD2_AppDSPFlowJoin', parameters: ['A Level', 'A Pan', 'B Level', 'B Pan', 'B Polarity', 'Level'] }
   sym[516] = { symbol: 'HelixStomp_AppDSPFlowInput', parameters: ['noiseGate', 'threshold', 'decay', 'select', 'gain'] }
   sym[517] = { symbol: 'HelixStomp_AppDSPFlowOutputMain', parameters: ['pan', 'gain', 'select'] }
   sym[518] = { symbol: 'HelixStomp_AppDSPFlowOutputSend', parameters: ['pan', 'gain', 'Type', 'select'] }
@@ -27,6 +31,9 @@ function catalog() {
     'reverb.models': models([{ symbolicID: 'HD2_ReverbGlitz', name: 'Glitz', stereo: true, params: [] }]),
     'io.models': models([
       { symbolicID: 'HelixStomp_AppDSPFlowInput', params: [p('noiseGate', false), p('threshold', -48), p('decay', 0.5), p('select', 1), p('gain', 0)] },
+      { symbolicID: 'HD2_AppDSPFlowSplitY', params: [p('BalanceA', 0), p('BalanceB', 1), { ...p('bypass', false), valueType: 2 }] },
+      { symbolicID: 'HD2_AppDSPFlowJoin', params: [p('A Level'), p('A Pan'), p('B Level'), p('B Pan', 1), { ...p('B Polarity', false), valueType: 2 }, p('Level')] },
+      { symbolicID: 'HelixStomp_AppDSPFlowOutputMain', params: [p('pan', 0.5), p('gain', 0), p('select', 1)] },
       { symbolicID: 'HelixStomp_AppDSPFlowOutputSend', params: [p('pan', 0.5), p('gain', 0), p('Type', true), p('select', 0)] },
     ]),
   }, 'teste')
@@ -35,6 +42,10 @@ function catalog() {
 /** The demo preset (seed 1: comp, amp, delay off in snapshot 1, Glitz) with a switch and a controller. */
 function preset() {
   const pr = decodePreset(makeBlob(1))
+  // a unit's delay keeps one value past its named knobs (trails); the demo's doesn't
+  const delay = (((pr.sections.get(0) as Map<MP, MP>).get(22) as MP[])[3] as Map<MP, MP>).get(20) as Map<MP, MP>
+  const dv = delay.get(11) as Map<MP, MP>
+  ;(dv.get(4) as MP[]).push(false); dv.set(2, 7); dv.set(3, 6)
   // FS1 bypasses the delay (slot 3); FS2 drives the Glitz Mix (slot 4, knob 4) between 0.2 and 0.4
   const fs = [
     [new Map<MP, MP>([[10, 0], [11, new Map<MP, MP>([[0, 1], [5, Str.of('Simple Delay\0')], [6, 1037], [7, true], [8, 3]])], [12, false], [13, true], [14, Str.of('DLY\0')], [15, false], [16, 0]])],
@@ -75,3 +86,32 @@ describe('.hlx export', () => {
       '@snapshot_disable': false, '@fs_customlabel': '+VERB', '@fs_customcolor': 7, '@fs_momentary': true, '@fs_primary': true })
   })
 })
+
+describe('.hlx import', () => {
+  it('turns an exported file back into the same blocks, knobs, snapshots and controllers', () => {
+    const cat = catalog()
+    const before = preset()
+    // the demo preset has no endpoints; give it the ones every unit document has
+    const list = before.sections.get(0) as Map<MP, MP>
+    const slots = list.get(22) as MP[]
+    slots[0] = new Map<MP, MP>([[19, 0], [20, new Map<MP, MP>([[5, 1], [7, new Map<MP, MP>([[2, 3], [3, 3], [4, [false, new F32(-48), new F32(0.5)]]])]])]])
+    slots[9] = new Map<MP, MP>([[19, 1], [20, new Map<MP, MP>([[6, 1], [7, new Map<MP, MP>([[2, 2], [3, 2], [4, [new F32(0.5), new F32(0)]]])]])]])
+    const file = toHlx(before, cat, 'Volta').doc
+    const { doc, name, notes } = fromHlx(JSON.parse(JSON.stringify(file)), cat)
+    expect([name, notes]).toEqual(['Volta', []])
+    const after = decodePreset(doc)
+    const strip = (p: typeof before) => readBlocks(p).filter(b => !b.empty).map(b => ({ i: b.index, m: b.modelId, on: b.enabled, v: b.params.map(x => (x instanceof F32 ? Math.fround(x.value) : x)) }))
+    expect(strip(after)).toEqual(strip(before))
+    expect(readSnapshots(after).map(s => [s.name, s.led, s.enabled.slice(1, 5)])).toEqual(readSnapshots(before).map(s => [s.name, s.led, s.enabled.slice(1, 5)]))
+    expect(readControllers(after).map(c => [c.source, c.block, c.param])).toEqual([[4, 4, 4]])
+  })
+
+  it('refuses what it cannot build instead of guessing', () => {
+    const cat = catalog()
+    const file = JSON.parse(JSON.stringify(toHlx(preset(), cat, 'X').doc))
+    file.data.tone.dsp0.block0['@model'] = 'HD2_NoSuchThing'
+    expect(() => fromHlx(file, cat)).toThrow(HlxError)
+    expect(() => fromHlx({ data: {} }, cat)).toThrow(/não é um arquivo .hlx/)
+  })
+})
+

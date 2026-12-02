@@ -171,3 +171,13 @@ O `.hlx` é JSON (`schema: "L6Preset"`, `version: 6`, `data.device` 2162694 numa
 - **Snapshots:** `snapshotN` com `@name`, `@tempo`, `@valid`, `@ledcolor` (12), `@custom_name` (14), `blocks.dsp0.blockN` = o estado de cada slot (chave 3) e `controllers.dsp0.<nó>.<parâmetro> = {@fs_enabled, @value}` a partir da chave 2 (`[estado, posição do controlador, valor]`). O split só entra em `blocks` quando o caminho B está em uso.
 - **Outros:** `global.@tempo` = seção 5 chave 16, `@topology0` "SABJ" com caminho B e "A" sem; `variax` sai da seção 5 (45 a 56, 111 a 116); `irUuidTable` = seção 12, o MD5 de cada slot de IR com chave de três dígitos.
 
+### Do .hlx para o documento (importar)
+
+O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
+
+- **Tipos:** o JSON não distingue inteiro de float; o `valueType` do `.models` diz (0 inteiro, 1 float32, 2 booleano).
+- **Classe do motor (chave 9 do slot):** 1 efeito, 8 delay e reverb (com trails no fim dos valores e a contagem da chave 3 uma a menos), 17 amp sozinho, 33 amp com cab (numa HX Stomp; numa Helix é 18), 19 e 20 IR de 1024 e 2048 amostras.
+- **Topo do documento:** seção 0 chave 21 = 1 com caminho B; seção 3 chave 7 = `@pedalstate`; seção 6 = `{98 slot do cursor, 26 0}`; seção 10 = `{6 snapshot atual, 7 0, 8 número de controladores, 9 20, 10 registros, 13 flags}`; seção 2 é sempre zero, gravada com inteiros largos (int16 e uint8). Os controladores são numerados por fonte e depois pela ordem na cadeia. Strings da seção 7 e da tabela de IRs levam `\0` no fim.
+- **Firmware:** a seção 7 chave 35 é a versão da pedaleira, não a do arquivo.
+- **Na pedaleira (2026-12-02):** o `MCK Mega CHORUS.hlx` montado pelo app saiu idêntico, byte a byte, ao documento que o HX Edit tinha gravado ao importar o mesmo arquivo. Gravado no preset 126, conferido, carregado sem erro e o 126 devolvido como estava.
+

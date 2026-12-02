@@ -10,6 +10,7 @@ import { Footswitches } from './components/Footswitches'
 import { GlobalSettings } from './components/GlobalSettings'
 import { Snapshots } from './components/Snapshots'
 import { downloadHlx, HX_STOMP_DEVICE, HX_STOMP_XL_DEVICE, toHlx } from './lib/hlx'
+import { fromHlx } from './lib/hlxImport'
 import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets, LibraryError, readSlotOrNull, type PresetClip } from './lib/library'
 import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
@@ -22,7 +23,7 @@ import {
 import { Mirror } from './components/Mirror'
 import { Remote } from './components/Remote'
 import { ModelPicker } from './components/ModelPicker'
-import { F32, type MP } from './lib/msgpack'
+import { F32, get, num, type MP } from './lib/msgpack'
 import { useLabels } from './useLabels'
 import { catalogFromFiles, clearCatalog, fetchLocalCatalog, formatValue, loadSavedCatalog, saveCatalog, type Catalog, type ModelDef, type ParamDef } from './lib/catalog'
 
@@ -412,6 +413,29 @@ function Editor({ dev }: { dev: HxDevice }) {
     })
   }
 
+  // .hlx import: the file becomes the unit's document and goes into a memory slot like a paste
+  // (backup of what was there first, then written and checked byte for byte).
+  const hlxInput = useRef<HTMLInputElement>(null)
+  const [hlxTarget, setHlxTarget] = useState<number | null>(null)
+  const importHlx = async (file: File | undefined) => {
+    const i = hlxTarget
+    setHlxTarget(null)
+    if (!file || i === null || !cur || !catalog) return
+    if (!guardCurrent([i])) return
+    let made
+    try {
+      const fw = num(get(decodePreset(await dev.getPresetBlob()).sections.get(7) ?? null, 35))
+      made = fromHlx(JSON.parse(await file.text()), catalog, fw)
+    } catch (e) { setErr(`Não deu para ler ${file.name}: ${(e as Error).message}`); return }
+    const target = list[i]?.name ?? ''
+    if (!window.confirm(`Importar "${made.name}" em ${presetLabel(i)}${isEmptySlot(i) ? '' : `, no lugar de "${target}" (antes, o app baixa um backup dele)`}?`)) return
+    libraryTask('Importando…', [i], async () => {
+      await keepCopies([i])
+      await pastePreset(dev, cur.setlist, i, { doc: made.doc, name: made.name, from: -1 })
+      return `"${made.name}" importado em ${presetLabel(i)}, conferido byte a byte.${made.notes.length ? ` Ficou de fora: ${made.notes.join('; ')}.` : ''}`
+    })
+  }
+
   // .hlx export: from the unit's memory (a preset in the list) or from what is loaded, edits included.
   const exportHlx = (from: 'slot' | 'loaded', i?: number) => {
     if (!cur || !catalog) { setErr('Para exportar .hlx o app precisa dos nomes do HX Edit: carregue o catálogo antes.'); return }
@@ -624,6 +648,7 @@ function Editor({ dev }: { dev: HxDevice }) {
                   <button className={'ghost small' + (swapFrom === p.index ? ' on' : '')} disabled={!!busy}
                     onClick={() => (swapFrom === p.index ? setSwapFrom(null) : swapP(p.index))} title={swapFrom === null ? 'Trocar de lugar com outro' : 'Trocar com este'}>⇄</button>
                   <button className="ghost small" disabled={!!busy} onClick={() => exportHlx('slot', p.index)} title="Exportar como .hlx (como está gravado na pedaleira)">⤓</button>
+                  <button className="ghost small" disabled={!!busy || !catalog} onClick={() => { setHlxTarget(p.index); hlxInput.current?.click() }} title="Importar um .hlx do HX Edit neste lugar">⤒</button>
                   <button className="ghost small danger" disabled={!!busy} onClick={() => clearP(p.index)} title="Apagar">✕</button>
                 </span>
               )}
@@ -676,6 +701,8 @@ function Editor({ dev }: { dev: HxDevice }) {
               title="Configurações globais da pedaleira (Global Settings)">Globais</button>
             {!demo && <button className="ghost" disabled={!!busy || cur?.modified} onClick={() => setTestsOpen(true)}
               title={cur?.modified ? 'Salve ou descarte a edição antes: os testes trocam de preset' : 'Bateria de testes na pedaleira'}>Testes</button>}
+            <input ref={hlxInput} type="file" accept=".hlx,application/json" hidden
+              onChange={e => { importHlx(e.target.files?.[0]); e.target.value = '' }} />
             <input ref={restoreInput} type="file" accept=".json,application/json" hidden
               onChange={e => { pickBackup(e.target.files?.[0]); e.target.value = '' }} />
             <button className="primary slim" disabled={!cur || !!busy} onClick={() => setSaving(true)}>Salvar</button>
