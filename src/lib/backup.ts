@@ -2,7 +2,7 @@
 // it), plus the list of User IRs. One JSON file, the presets' bytes in base64, so a restore can
 // write them back unchanged. Read-only: making a backup changes nothing on the unit.
 
-import type { HxDevice, IrInfo, PresetName } from './device'
+import { EmptySlot, type HxDevice, type IrInfo, type PresetName } from './device'
 
 export const BACKUP_FORMAT = 'stompdesk-backup'
 
@@ -15,6 +15,8 @@ export interface Backup {
   presets: { index: number; name: string; bytes: number; l6helix: string }[]
   irs: IrInfo[]
   failed: { index: number; error: string }[]
+  /** Slots cleared on the unit (no document to save). Optional: older backups don't have it. */
+  empty?: number[]
 }
 
 function base64(b: Uint8Array) {
@@ -27,7 +29,7 @@ export async function makeBackup(dev: HxDevice, setlist: number, names: PresetNa
   progress: (done: number, total: number) => void): Promise<Backup> {
   const out: Backup = {
     format: BACKUP_FORMAT, version: 1, created: new Date().toISOString(), device: dev.label, setlist,
-    presets: [], irs: [], failed: [],
+    presets: [], irs: [], failed: [], empty: [],
   }
   for (const [k, p] of names.entries()) {
     progress(k, names.length)
@@ -35,7 +37,8 @@ export async function makeBackup(dev: HxDevice, setlist: number, names: PresetNa
       const blob = await dev.readSlot(setlist, p.index)
       out.presets.push({ index: p.index, name: p.name, bytes: blob.length, l6helix: base64(blob) })
     } catch (e) {
-      out.failed.push({ index: p.index, error: (e as Error).message })
+      if (e instanceof EmptySlot) out.empty!.push(p.index)
+      else out.failed.push({ index: p.index, error: (e as Error).message })
     }
   }
   progress(names.length, names.length)

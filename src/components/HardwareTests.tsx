@@ -38,7 +38,7 @@ export function HardwareTests({ dev, onClose, onDone }: { dev: HxDevice; onClose
         </div>
         <p className="muted small">
           As leituras não mudam nada. Os testes de gravação usam só as áreas de teste: o preset 16 (no edit buffer, descartado no fim),
-          o preset 126 (gravado com os próprios bytes e conferido) e o slot de IR 3. Eles só rodam se essas áreas estiverem vazias
+          o preset 126 (gravado com os próprios bytes e conferido) e o primeiro slot de IR vazio a partir do 101. Eles só rodam se essas áreas estiverem vazias
           e se o preset carregado não tiver edição por salvar. No fim, a pedaleira volta para o preset em que estava.
         </p>
         <div className="hwtests-bar">

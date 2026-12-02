@@ -2,11 +2,12 @@
 // Each contract below was first checked on a real HX Stomp; these keep it from breaking.
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { UsbDevice } from '../device'
+import { EmptySlot, UsbDevice } from '../device'
 import { F32, get, num, Str, type MP } from '../msgpack'
 import { decodePreset, readBlocks } from '../preset'
 import { FakeUnit } from './fakeUnit'
-import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets } from '../library'
+import { clearPreset, copyPreset, pastePreset, readSlotOrNull, renamePreset, swapPresets } from '../library'
+import { makeBackup } from '../backup'
 import { readSnapshots } from '../preset'
 
 const open: UsbDevice[] = []
@@ -289,7 +290,7 @@ describe('preset management', () => {
 
   it('pastes a copy byte for byte, and swaps two presets', async () => {
     const { unit, dev } = await connect()
-    const a = unit.slots[2].slice(), b = unit.slots[7].slice()
+    const a = unit.slots[2]!.slice(), b = unit.slots[7]!.slice()
     await pastePreset(dev, 0, 9, await copyPreset(dev, 0, 2))
     expect(unit.slots[9]).toEqual(a)
     expect(unit.names[9]).toBe('AC30 Swell')
@@ -300,18 +301,46 @@ describe('preset management', () => {
 
   it('gives back what was there when a write does not read back', async () => {
     const { unit, dev } = await connect()
-    const before = unit.slots[3].slice()
+    const before = unit.slots[3]!.slice()
     unit.override = r => (r.svc === 'librarian' && r.cmd === 0x08 ? { status: 1, final: {} } : undefined)   // accepted, never written
-    const err = await pastePreset(dev, 0, 3, { doc: unit.slots[0], name: 'X', from: 0 }).catch(e => e)
+    const err = await pastePreset(dev, 0, 3, { doc: unit.slots[0]!, name: 'X', from: 0 }).catch(e => e)
     expect(err.message).toMatch(/voltou diferente/)
     expect(err.before[0].doc).toEqual(before)
   })
 
-  it('clears a preset with 0x10', async () => {
+  it('clears a preset with 0x10: the slot is left with no document, as on a unit', async () => {
     const { unit, dev } = await connect()
-    await clearPreset(dev, 0, 3)
+    const doc = unit.slots[3]!.slice()
+    const before = await clearPreset(dev, 0, 3)
+    expect(before?.doc).toEqual(doc)
     expect(unit.names[3]).toBe('New Preset')
-    expect(readBlocks(decodePreset(unit.slots[3])).every(b => b.empty)).toBe(true)
+    expect(unit.slots[3]).toBeNull()
+    await expect(dev.readSlot(0, 3)).rejects.toBeInstanceOf(EmptySlot)
+    expect(await readSlotOrNull(dev, 0, 3)).toBeNull()
+    expect(await clearPreset(dev, 0, 3)).toBeNull()                    // clearing again is harmless
+    await expect(copyPreset(dev, 0, 3)).rejects.toThrow(/vazio/)
+  })
+
+  it('swaps with a cleared slot: moves the preset and clears its old place', async () => {
+    const { unit, dev } = await connect()
+    const a = unit.slots[2]!.slice()
+    await clearPreset(dev, 0, 5)
+    await swapPresets(dev, 0, 2, 5)
+    expect(unit.slots[5]).toEqual(a)
+    expect(unit.names[5]).toBe('AC30 Swell')
+    expect(unit.slots[2]).toBeNull()
+    await pastePreset(dev, 0, 2, await copyPreset(dev, 0, 5))      // pasting onto a cleared slot
+    expect(unit.slots[2]).toEqual(a)
+  })
+
+  it('a backup lists cleared slots apart from failures', async () => {
+    const { dev } = await connect()
+    await clearPreset(dev, 0, 4)
+    const names = (await dev.presetList(0)).slice(0, 6)
+    const b = await makeBackup(dev, 0, names, () => {})
+    expect(b.empty).toEqual([4])
+    expect(b.failed).toEqual([])
+    expect(b.presets.map(p => p.index)).toEqual([0, 1, 2, 3, 5])
   })
 })
 

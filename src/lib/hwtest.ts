@@ -2,7 +2,8 @@
 //
 // Reads run on whatever is loaded and change nothing. Writes are opt-in and touch only the
 // test areas: preset 16 (index 15) in the edit buffer, discarded by loading it again; memory
-// slot 126 (index 125), written with its own bytes and checked byte for byte; IR slot 3 (index 2).
+// slot 126 (index 125), written with its own bytes and checked byte for byte; and the first empty IR slot from 101 up (index 100..127), so
+// IRs the user keeps in the low slots are never touched.
 // Each test area must be empty ("New Preset" with no blocks, IR slot free) or the writes don't run.
 // Commands go one at a time with a pause, as the unit wants (controller commands sent in a burst
 // once froze one). At the end the unit goes back to the preset it was on.
@@ -10,11 +11,13 @@
 import type { HxDevice } from './device'
 import { F32, type MP } from './msgpack'
 import { decodePreset, encodePreset, readBlocks, readSnapshots } from './preset'
-import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets } from './library'
+import { clearPreset, copyPreset, pastePreset, readSlotOrNull, renamePreset, swapPresets } from './library'
 
 export const SANDBOX_PRESET = 15
 export const SANDBOX_SLOT = 125
-export const SANDBOX_IR = 2
+/** The IR test area: the first empty slot from this index up to the last (128 slots). */
+export const SANDBOX_IR_FROM = 100
+export const IR_SLOTS = 128
 
 export type Status = 'pending' | 'running' | 'pass' | 'fail' | 'skip'
 export interface TestResult { id: string; title: string; group: 'leitura' | 'gravação'; status: Status; ms?: number; detail?: string }
@@ -22,11 +25,20 @@ export interface TestResult { id: string; title: string; group: 'leitura' | 'gra
 class Skip extends Error {}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 function ok(cond: unknown, msg: string): asserts cond { if (!cond) throw new Error(msg) }
-const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i])
-const isEmptyPreset = (blob: Uint8Array) => readBlocks(decodePreset(blob)).every(b => b.empty)
+const same = (a: Uint8Array | null, b: Uint8Array | null) => (!a || !b ? a === b : a.length === b.length && a.every((x, i) => x === b[i]))
+/** No blocks, or no document at all (a slot cleared by 0x10). */
+const isEmptyPreset = (blob: Uint8Array | null) => !blob || readBlocks(decodePreset(blob)).every(b => b.empty)
 
-interface Ctx { dev: HxDevice; setlist: number; start: number; startModified: boolean; sandboxOk?: boolean; slotBackup?: Uint8Array; slotName?: string }
+interface Ctx { dev: HxDevice; setlist: number; start: number; startModified: boolean; sandboxOk?: boolean; irSlot?: number; slotBackup?: Uint8Array | null; slotName?: string }
 interface Case { id: string; title: string; group: TestResult['group']; run: (c: Ctx) => Promise<string | void> }
+
+/** Put a sandbox slot back as it was (its bytes, or cleared) and check it. */
+async function putBack(c: Ctx, preset: number, doc: Uint8Array | null, name: string) {
+  if (doc) await c.dev.writeSlot(c.setlist, preset, doc, name)
+  else await c.dev.deletePreset(c.setlist, preset)
+  await sleep(400)
+  ok(same(await readSlotOrNull(c.dev, c.setlist, preset), doc), `o preset ${preset + 1} não voltou igual`)
+}
 
 const READS: Case[] = [
   { id: 'current', title: 'Preset e snapshot atuais (0x17)', group: 'leitura', run: async c => {
@@ -100,13 +112,15 @@ const WRITES: Case[] = [
     const list = await c.dev.presetList(c.setlist)
     ok(list[SANDBOX_PRESET]?.name === 'New Preset', `o preset 16 se chama "${list[SANDBOX_PRESET]?.name}", não "New Preset"`)
     ok(list[SANDBOX_SLOT]?.name === 'New Preset', `o preset 126 se chama "${list[SANDBOX_SLOT]?.name}", não "New Preset"`)
-    ok(isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_PRESET)), 'o preset 16 tem blocos')
-    c.slotBackup = await c.dev.readSlot(c.setlist, SANDBOX_SLOT)
+    ok(isEmptyPreset(await readSlotOrNull(c.dev, c.setlist, SANDBOX_PRESET)), 'o preset 16 tem blocos')
+    c.slotBackup = await readSlotOrNull(c.dev, c.setlist, SANDBOX_SLOT)
     c.slotName = list[SANDBOX_SLOT].name
     ok(isEmptyPreset(c.slotBackup), 'o preset 126 tem blocos')
-    ok(!(await c.dev.listIRs()).some(i => i.slot === SANDBOX_IR), `o slot de IR ${SANDBOX_IR + 1} está ocupado`)
+    const used = new Set((await c.dev.listIRs()).map(i => i.slot))
+    for (let s = SANDBOX_IR_FROM; s < IR_SLOTS && c.irSlot === undefined; s++) if (!used.has(s)) c.irSlot = s
+    ok(c.irSlot !== undefined, `nenhum slot de IR vazio entre ${SANDBOX_IR_FROM + 1} e ${IR_SLOTS}`)
     c.sandboxOk = true
-    return 'preset 16, preset 126 e IR 3 vazios'
+    return `preset 16, preset 126 e IR ${c.irSlot + 1} vazios`
   } },
   { id: 'block', title: 'Criar bloco, knob, liga/desliga e mover (0x28, 0x1e, 0x29, 0x2b)', group: 'gravação', run: async c => {
     await c.dev.select(SANDBOX_PRESET, c.setlist)
@@ -190,26 +204,31 @@ const WRITES: Case[] = [
     ok(!(await c.dev.current()).modified, 'continua marcado como alterado')
   } },
   { id: 'slotwrite', title: 'Gravar o preset 126 e conferir byte a byte (librarian 0x08)', group: 'gravação', run: async c => {
-    ok(c.slotBackup && c.slotName, 'sem cópia do preset 126')
-    await c.dev.writeSlot(c.setlist, SANDBOX_SLOT, c.slotBackup, c.slotName)
-    await sleep(500)
-    const back = await c.dev.readSlot(c.setlist, SANDBOX_SLOT)
-    ok(same(back, c.slotBackup), 'o preset 126 voltou diferente do que foi gravado')
-    const name = (await c.dev.presetList(c.setlist))[SANDBOX_SLOT]?.name
-    ok(name === c.slotName, `o nome ficou "${name}"`)
-    return `${back.length} bytes idênticos`
+    ok(c.slotBackup !== undefined && c.slotName, 'sem cópia do preset 126')
+    // a cleared 126 has no document of its own: write the (empty) 16 there and clear it again after
+    const doc = c.slotBackup ?? await readSlotOrNull(c.dev, c.setlist, SANDBOX_PRESET)
+    if (!doc) throw new Skip('os presets 16 e 126 estão apagados: não há documento para gravar')
+    try {
+      await c.dev.writeSlot(c.setlist, SANDBOX_SLOT, doc, c.slotName)
+      await sleep(500)
+      const back = await readSlotOrNull(c.dev, c.setlist, SANDBOX_SLOT)
+      ok(back && same(back, doc), 'o preset 126 voltou diferente do que foi gravado')
+      const name = (await c.dev.presetList(c.setlist))[SANDBOX_SLOT]?.name
+      ok(name === c.slotName, `o nome ficou "${name}"`)
+      return `${back.length} bytes idênticos`
+    } finally { if (!c.slotBackup) await putBack(c, SANDBOX_SLOT, null, c.slotName) }
   } },
   { id: 'presetlib', title: 'Presets 16 e 126: renomear, colar, trocar e apagar (librarian 0x06, 0x08, 0x10)', group: 'gravação', run: async c => {
-    ok(c.slotBackup && c.slotName, 'sem cópia do preset 126')
+    ok(c.slotBackup !== undefined && c.slotName, 'sem cópia do preset 126')
     await c.dev.select(c.start, c.setlist)          // nothing written below is the loaded preset
-    const keep16 = await c.dev.readSlot(c.setlist, SANDBOX_PRESET)
+    const keep16 = await readSlotOrNull(c.dev, c.setlist, SANDBOX_PRESET)
     const name16 = (await c.dev.presetList(c.setlist))[SANDBOX_PRESET].name
     try {
       await renamePreset(c.dev, c.setlist, SANDBOX_SLOT, 'SD Rename')
       await pastePreset(c.dev, c.setlist, SANDBOX_SLOT, await copyPreset(c.dev, c.setlist, c.start))
       await swapPresets(c.dev, c.setlist, SANDBOX_PRESET, SANDBOX_SLOT)
-      ok(!isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_PRESET)), 'a troca não levou a cópia para o 16')
-      ok(isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_SLOT)), 'a troca não esvaziou o 126')
+      ok(!isEmptyPreset(await readSlotOrNull(c.dev, c.setlist, SANDBOX_PRESET)), 'a troca não levou a cópia para o 16')
+      ok(isEmptyPreset(await readSlotOrNull(c.dev, c.setlist, SANDBOX_SLOT)), 'a troca não esvaziou o 126')
       await swapPresets(c.dev, c.setlist, SANDBOX_PRESET, SANDBOX_SLOT)
       // clear on the last slot: if 0x10 shifted the presets after it, there are none to shift
       const namesBefore = (await c.dev.presetList(c.setlist)).map(p => p.name)
@@ -217,25 +236,24 @@ const WRITES: Case[] = [
       await sleep(500)
       const names = (await c.dev.presetList(c.setlist)).map(p => p.name)
       ok(names.length === namesBefore.length && names.every((n, i) => i === SANDBOX_SLOT || n === namesBefore[i]), 'apagar mudou outros presets da lista')
-      ok(isEmptyPreset(await c.dev.readSlot(c.setlist, SANDBOX_SLOT)), 'apagar não esvaziou o 126')
-      return `apagado vira "${names[SANDBOX_SLOT]}"; nenhum outro preset mudou`
+      ok((await readSlotOrNull(c.dev, c.setlist, SANDBOX_SLOT)) === null, 'apagar não esvaziou o 126')
+      return `apagado vira "${names[SANDBOX_SLOT]}", sem documento; nenhum outro preset mudou`
     } finally {
       // both back exactly as they were, checked byte for byte
-      await c.dev.writeSlot(c.setlist, SANDBOX_PRESET, keep16, name16)
-      await c.dev.writeSlot(c.setlist, SANDBOX_SLOT, c.slotBackup, c.slotName)
-      await sleep(400)
-      ok(same(await c.dev.readSlot(c.setlist, SANDBOX_PRESET), keep16), 'o preset 16 não voltou igual')
-      ok(same(await c.dev.readSlot(c.setlist, SANDBOX_SLOT), c.slotBackup), 'o preset 126 não voltou igual')
+      await putBack(c, SANDBOX_PRESET, keep16, name16)
+      await putBack(c, SANDBOX_SLOT, c.slotBackup, c.slotName)
     }
   } },
-  { id: 'ir', title: 'IR 3: enviar, renomear e apagar (librarian 0x09, 0x0a, 0x0f)', group: 'gravação', run: async c => {
+  { id: 'ir', title: 'IR num slot vazio a partir do 101: enviar, renomear e apagar (librarian 0x09, 0x0a, 0x0f)', group: 'gravação', run: async c => {
     const samples = Float32Array.from({ length: 1024 }, (_, i) => (i === 0 ? 0.9 : Math.exp(-i / 60) * Math.sin(i / 3) * 0.5))
-    await c.dev.uploadIR(SANDBOX_IR, 'SD Test IR', samples)
-    ok((await c.dev.listIRs()).some(i => i.slot === SANDBOX_IR && i.name === 'SD Test IR'), 'o IR não apareceu')
-    await c.dev.renameIR(SANDBOX_IR, 'SD Test IR 2')
-    ok((await c.dev.listIRs()).some(i => i.slot === SANDBOX_IR && i.name === 'SD Test IR 2'), 'o nome não mudou')
-    await c.dev.clearIR(SANDBOX_IR)
-    ok(!(await c.dev.listIRs()).some(i => i.slot === SANDBOX_IR), 'o slot não esvaziou')
+    const slot = c.irSlot!
+    await c.dev.uploadIR(slot, 'SD Test IR', samples)
+    ok((await c.dev.listIRs()).some(i => i.slot === slot && i.name === 'SD Test IR'), 'o IR não apareceu')
+    await c.dev.renameIR(slot, 'SD Test IR 2')
+    ok((await c.dev.listIRs()).some(i => i.slot === slot && i.name === 'SD Test IR 2'), 'o nome não mudou')
+    await c.dev.clearIR(slot)
+    ok(!(await c.dev.listIRs()).some(i => i.slot === slot), 'o slot não esvaziou')
+    return `slot ${slot + 1}`
   } },
   { id: 'eqwrite', title: 'Global EQ: gravar o mesmo Mid Gain e conferir por 0x4c', group: 'gravação', run: async c => {
     const before = await c.dev.getGlobalEQ()

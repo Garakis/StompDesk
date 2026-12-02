@@ -9,7 +9,7 @@ import type { Footswitch, IrInfo } from './lib/device'
 import { Footswitches } from './components/Footswitches'
 import { GlobalSettings } from './components/GlobalSettings'
 import { Snapshots } from './components/Snapshots'
-import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets, LibraryError, type PresetClip } from './lib/library'
+import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets, LibraryError, readSlotOrNull, type PresetClip } from './lib/library'
 import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
@@ -348,7 +348,10 @@ function Editor({ dev }: { dev: HxDevice }) {
   const keepCopies = async (targets: number[]) => {
     if (!cur) return
     const items = []
-    for (const t of targets.filter(t => !isEmptySlot(t))) items.push({ preset: t, name: list[t]?.name ?? '', doc: await dev.readSlot(cur.setlist, t) })
+    for (const t of targets) {
+      const doc = await readSlotOrNull(dev, cur.setlist, t)       // null: cleared, nothing to keep
+      if (doc) items.push({ preset: t, name: list[t]?.name ?? '', doc })
+    }
     if (items.length) downloadBackup(backupFrom(dev.label, cur.setlist, items))
   }
   const afterLibrary = async (touched: number[]) => {

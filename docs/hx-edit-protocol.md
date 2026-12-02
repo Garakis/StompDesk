@@ -61,7 +61,7 @@ Para refazer: `lipo -thin arm64`, depois `nm -n` + `objdump -d` no intervalo de 
 Testes na HX Stomp (firmware stock, 2026-11-30) seguiram a regra de não deixar rastro: tudo foi desfeito e o preset recarregado no fim.
 
 - **Teste do 0x47:** feito no último slot do setlist (126, um "New Preset" vazio), com backup antes. No fim, o slot ficou idêntico ao backup, byte a byte.
-- **Testes de IR (0x09, 0x0a, 0x0f):** feitos no slot de IR 3, que estava vazio, com um IR neutro (1.0 seguido de silêncio, 1024 amostras). Enviado, renomeado e apagado; os dois IRs que já existiam não mudaram.
+- **Testes de IR (0x09, 0x0a, 0x0f):** feitos primeiro no slot de IR 3, que estava vazio (a bateria hoje usa o primeiro slot vazio a partir do 101), com um IR neutro (1.0 seguido de silêncio, 1024 amostras). Enviado, renomeado e apagado; os dois IRs que já existiam não mudaram.
 - **Testes de gravação (0x05, 0x08):** feitos no slot 126 (um "New Preset" vazio), lido antes com 0x04. No fim, o slot ficou idêntico ao original, byte a byte.
 - **Controladores (0x25, 0x40, 0x41, 0x42):** testados um por vez no preset 16 vazio, com a pedaleira respondendo depois de cada um. **Atenção:** a primeira rodada, com os seis comandos a 300 ms um do outro e uma leitura do edit buffer entre eles, **congelou a pedaleira** (tela inclusive, precisou tirar a fonte). Um por vez, nenhum travou. O app manda esses comandos um de cada vez, com pelo menos 400 ms entre eles, e a faixa só quando você termina de digitar. A tabela do preset (seção 4) é `[fonte] -> [{0 posição, 1 {0 fonte, 1 tipo ou número do CC, 2 mín, 3 máx, 5 bloco, 6 {28 sub, 29 parâmetro, 41 ajuste do modelo}}}]`.
 - **Footswitches (0x21, 0x38 a 0x3e):** gravações testadas no preset 16 vazio, com um bloco criado só para isso, e descartadas recarregando o preset. A leitura (0x21) foi conferida contra um preset de verdade, com nome, cor, bypass e parâmetros atribuídos.
@@ -88,14 +88,14 @@ As listas de chaves vêm de leitura estática e podem incluir chaves de ramos qu
 | 0x03 | setSetlistName |
 | 0x04 | getPreset: `{0x6b setlist, 0x6c preset}` devolve o documento como está **gravado** no slot, sem carregar. **Testado**: os 126 presets em 1,2 s. Difere do edit buffer (0x16) mesmo sem edição, porque o edit buffer é gerado do estado ao vivo |
 | 0x05 | grava um documento num slot: `{0x6b, 0x6c, 123 false, 124 false, 125 0, 0x6e documento}`. **Testado**: grava o conteúdo byte a byte, mas não muda o nome da lista |
-| 0x06 | setPresetName |
+| 0x06 | setPresetName: `{0x6b setlist, 0x6c preset, 0x6d nome\0}`. **Testado**: a lista mostra o nome novo |
 | 0x08 | grava um documento com nome: as chaves do 0x05 mais 0x6d nome terminado em `\0`. **Testado**: conteúdo byte a byte e nome na lista. Responde "aceito" (status 1); para saber se gravou, leia o slot de volta com 0x04 |
 | 0x09 | setIR: `{0x70 slot, 0x71 soma das palavras u32 LE, 0x6d nome\0, 0x72 1, 0x73 código, 123 false, 124 false, 125 0, 0x6e amostras float32 LE}`. A pedaleira guarda 0x72 × 256 × 2^0x73 amostras (código 2 = 1024, 3 = 2048). **Testado**: as amostras vão como **str16**, como no tráfego do HX Edit capturado pelo tonepush; como bin16 a pedaleira recusa (erro -3). O MD5 que a lista devolve bate com o das amostras enviadas |
 | 0x0a | setIRName: `{0x70 slot, 0x6d nome\0}`. **Testado** |
 | 0x0b / 0x0c | getIR / getIRInfo, getIRName |
 | 0x0d | updateIRCache: `{0x65: 2}` lista os IRs, cada um `{0x70 slot, 0x6d nome, 0x68 MD5 do conteúdo gravado}`. **Testado** |
 | 0x0f | deleteIR: `{0x70 slot}`, seguido de END. **Testado** |
-| 0x10 | deletePreset |
+| 0x10 | deletePreset: `{0x6b, 0x6c}`. **Testado** no slot 126: o nome vira "New Preset", a lista continua com 126 entradas e nenhum outro preset se desloca. O slot fica **sem documento**: o 0x04 nele responde sem o preset. Gravar com 0x08 devolve o documento |
 | 0x67 / 0x68 | begin / endSetlistUpload |
 | 0x6b / 0x6c | getPartitionFile / getPartitionInfo |
 | 0x6d a 0x6f | user model defaults: get, set, clear |
@@ -151,3 +151,8 @@ Projetos abertos que falam o mesmo protocolo (tópico `hx-stomp` no GitHub). Nen
 - Gravar é `0x19` em cada ID, como qualquer global (float32; o 203 é bool). `0x4d {}` (resetGlobalEQ) volta ao padrão e responde no formato do `0x4c`; não foi rodado na unidade, para não apagar o EQ do usuário.
 - A 201 volta vazia e a 202 vale 1; o que são ainda está em aberto.
 
+## Presets na memória e snapshots (testado numa HX Stomp, 2026-12-02)
+
+- **Renomear, colar, trocar e apagar** rodaram nos presets 16 e 126, com os dois devolvidos byte a byte no fim. Trocar é ler os dois com 0x04 e gravar cada um com 0x08 no lugar do outro; se um deles está apagado (sem documento), o outro vai para lá e o lugar antigo é apagado com 0x10.
+- **Snapshots no preset (seção 10):** `{10: [registros]}`, um por snapshot: `0` válido, `1` [11 × [13, false, [7 valores]]], `2` [[flag, posição do controlador, valor]] (posição 64 = sem uso), `3` [20 × [?, ligado]] alinhado com `preset[0][22]`, `4` nome, `5` tempo (float32), `12` cor do LED (0 = automática), `14` bool. A posição do controlador é a chave `0` da entrada na tabela de controladores (seção 4); a fonte 9 é o controlador Snapshots.
+- **Editor `0x59` renameSnapshot** `{0x5c snapshot, 0x6d nome}`, **`0x62` setSnapshotLEDColor** `{0x5c, 0x42 cor}`, **`0x5a` copyCurrentSnapshot** e **`0x5b` pasteToCurrentSnapshot** `{}`: testados no edit buffer do preset 16 e descartados. Colar leva o nome do snapshot copiado junto.

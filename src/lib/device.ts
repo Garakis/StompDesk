@@ -38,6 +38,8 @@ export const CMD = {
 }
 
 export class HxError extends Error {}
+/** Librarian 0x04 on a slot cleared by 0x10: the unit answers without a document (seen on a unit). */
+export class EmptySlot extends HxError {}
 export const PENDING = Symbol('pending')
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
@@ -373,7 +375,7 @@ export class UsbDevice implements HxDevice {
     const r = await lib.request(0x04, new Map<MP, MP>([[K_SETLIST, setlist], [K_PRESET, preset]]), 10000)
     if (r instanceof Str) return r.bytes
     if (r instanceof Uint8Array) return r
-    throw new HxError(`preset ${preset}: a pedaleira não devolveu o documento`)
+    throw new EmptySlot(`o preset ${preset + 1} está vazio (apagado)`)
   }
 
   async writeSlot(setlist: number, preset: number, doc: Uint8Array, name: string) {

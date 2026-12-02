@@ -18,6 +18,8 @@ Editor no navegador para a Line 6 HX Stomp / HX Stomp XL, feito em React + TypeS
 - Blocos favoritos: no painel de um bloco, "★ Favoritar" guarda o modelo (e o cab, num amp+cab), os knobs como estão e se está ligado. Ficam neste navegador; dá para exportar e importar num arquivo. Ao clicar numa posição vazia, o grupo "★ Favoritos" do seletor insere o bloco: a pedaleira cria com os valores padrão (`0x28`) e o app manda de volta cada knob diferente (`0x1e`). Atribuições de controlador não vão junto.
 - Global EQ (primeira página das globais): a curva de resposta desenhada, liga/desliga, as três bandas com frequência, Q e ganho, low cut e high cut, e a volta ao padrão de fábrica (`0x4c` lê tudo de uma vez, `0x19` grava, `0x4d` reseta).
 - Global Settings (`0x18`/`0x19`): lê as configurações globais da pedaleira por página (Ins/Outs, MIDI/Tempo, Footswitches, EXP Pedals, Preferences, Displays, Variax), com os nomes da tela da pedaleira, e grava cada mudança na hora, no tipo que a pedaleira espera. Onde o app não sabe o que um número significa, mostra o número.
+- Presets na memória, pela lista: renomear (`0x06` do librarian), copiar e colar, trocar dois de lugar e apagar (`0x10`). Cada gravação é lida de volta e conferida byte a byte; antes de sobrescrever ou apagar um preset que tem conteúdo, o app baixa um backup dele. Apagar não desloca os outros presets; o apagado fica como "New Preset" e sem documento nenhum na pedaleira.
+- Snapshots lado a lado: nome, LED, tempo, quais blocos ficam ligados em cada um e o valor dos knobs sob o controlador Snapshots, com destaque no que muda. Renomeia (`0x59`), troca o LED (`0x62`) e copia e cola o snapshot atual (`0x5a`, `0x5b`; colar leva o nome junto).
 - Fica ouvindo o serviço de notificações: o que você muda na pedaleira aparece aqui.
 - **Com firmware HXtra:**
   - espelho da tela ao vivo, com os LEDs dos footswitches (`0x52`, build com `HX_SCREEN_MIRROR=1`);
@@ -73,9 +75,9 @@ Use Chrome ou Edge no desktop (WebUSB). Feche o HX Edit antes de conectar: só u
 npm test
 ```
 
-Roda sem pedaleira: uma HX Stomp falsa no nível da USB ([src/lib/__tests__/fakeUnit.ts](src/lib/__tests__/fakeUnit.ts)) fala o mesmo transporte da de verdade e responde cada comando como a pedaleira respondeu nos testes, recusando o que ela recusa. Os testes cobrem o serviço inteiro (conexão, presets, blocos e knobs, biblioteca e IRs, footswitches, controladores, globais) e a própria bateria abaixo.
+Roda sem pedaleira: uma HX Stomp falsa no nível da USB ([src/lib/__tests__/fakeUnit.ts](src/lib/__tests__/fakeUnit.ts)) fala o mesmo transporte da de verdade e responde cada comando como a pedaleira respondeu nos testes, recusando o que ela recusa. Os testes cobrem o serviço inteiro (conexão, presets, blocos e knobs, biblioteca e IRs, footswitches, controladores, globais, presets na memória, snapshots) e a própria bateria abaixo.
 
-Na pedaleira, o botão **Testes** roda uma bateria no aparelho conectado ([src/lib/hwtest.ts](src/lib/hwtest.ts)). As leituras não mudam nada. Os testes de gravação são opcionais e só usam as áreas de teste: o preset 16 (no edit buffer, descartado no fim), o preset 126 (gravado com os próprios bytes e conferido byte a byte) e o slot de IR 3. Só rodam se essas áreas estiverem vazias e se nada estiver por salvar; no fim, a pedaleira volta ao preset em que estava. Na HX Stomp com HXtra (2026-12-01): 18 de 18, com os testes do Global EQ.
+Na pedaleira, o botão **Testes** roda uma bateria no aparelho conectado ([src/lib/hwtest.ts](src/lib/hwtest.ts)). As leituras não mudam nada. Os testes de gravação são opcionais e só usam as áreas de teste: o preset 16 (no edit buffer, descartado no fim), o preset 126 (gravado com os próprios bytes e conferido byte a byte) e o primeiro slot de IR vazio a partir do 101. Só rodam se essas áreas estiverem vazias e se nada estiver por salvar; no fim, a pedaleira volta ao preset em que estava. Na HX Stomp com HXtra (2026-12-02): 20 de 20, com os testes de presets na memória e de snapshots.
 
 ## Licença
 

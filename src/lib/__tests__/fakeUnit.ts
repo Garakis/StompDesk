@@ -55,7 +55,7 @@ export class FakeUnit {
   hxtra: boolean
   setlist = 0
   names: string[]
-  slots: Uint8Array[]
+  slots: (Uint8Array | null)[]          // null: cleared by 0x10, which leaves no document (as on a unit)
   preset = 0
   buf: Uint8Array
   modified = false
@@ -82,7 +82,7 @@ export class FakeUnit {
     const n = o.presets ?? 16
     this.names = Array.from({ length: n }, (_, i) => (i < 4 ? ['AC30 TREM', 'AC30 MAIN', 'AC30 Swell', 'Lead'][i] : 'New Preset'))
     this.slots = this.names.map((_, i) => makeBlob(i))
-    this.buf = this.slots[0].slice()
+    this.buf = this.slots[0]!.slice()
   }
 
   // ---- USBDevice API used by UsbLink
@@ -215,7 +215,7 @@ export class FakeUnit {
       case 0x14: {
         const i = num(k(0x6c))!
         if (i < 0 || i >= this.slots.length) throw -3
-        this.preset = i; this.buf = this.slots[i].slice(); this.modified = false; this.snapshot = 0
+        this.preset = i; this.buf = (this.slots[i] ?? emptyBlob()).slice(); this.modified = false; this.snapshot = 0
         return {}
       }
       case 0x16: return { result: new Str(this.buf.slice()) }
@@ -357,7 +357,8 @@ export class FakeUnit {
       case 0x04: {
         const i = num(k(0x6c))!
         if (i < 0 || i >= this.slots.length) throw -3
-        return { result: new Str(this.slots[i].slice()) }
+        const doc = this.slots[i]
+        return doc ? { result: new Str(doc.slice()) } : {}
       }
       case 0x08: {
         const i = num(k(0x6c))!, b = k(0x6e)
@@ -374,7 +375,7 @@ export class FakeUnit {
       case 0x10: {
         const i = num(k(0x6c))!
         if (i < 0 || i >= this.slots.length) throw -3
-        this.slots[i] = emptyBlob(); this.names[i] = 'New Preset'; return { status: 1, final: {} }
+        this.slots[i] = null; this.names[i] = 'New Preset'; return { status: 1, final: {} }
       }
       case 0xfe: case 0xff: case 0x00: case 0x70: return {}
       case 0x0d: return { result: this.irs.map(i => new Map<MP, MP>([[0x70, i.slot], [0x6d, nul(i.name)], [0x68, nul(i.md5)]])) }

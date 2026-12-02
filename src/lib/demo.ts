@@ -2,7 +2,7 @@
 // It speaks in the same shapes as the real one: l6-helix blobs, mirror frames coded with
 // runs and literals, and UI events that move a cursor on its fake screen.
 
-import type { Current, Footswitch, HxDevice, PresetName } from './device'
+import { EmptySlot, type Current, type Footswitch, type HxDevice, type PresetName } from './device'
 import { clone, F32, Str, type MP } from './msgpack'
 import { decodePreset, encodePreset, readBlocks, blockList, BLOCK_TYPE, EMPTY_TYPE } from './preset'
 import { H, W } from './mirror'
@@ -95,6 +95,7 @@ export class DemoDevice implements HxDevice {
   async save(_setlist: number, preset: number, name: string) {
     await tick()
     this.presets[preset] = this.buf.slice()
+    this.cleared.delete(preset)
     NAMES[preset] = name
     this.cur = preset
     this.modified = false
@@ -119,11 +120,17 @@ export class DemoDevice implements HxDevice {
     this.emit()
     return entry
   }
-  async readSlot(_setlist: number, preset: number) { await new Promise(r => setTimeout(r, 15)); return this.presets[preset].slice() }
+  private cleared = new Set<number>()
+  async readSlot(_setlist: number, preset: number) {
+    await new Promise(r => setTimeout(r, 15))
+    if (this.cleared.has(preset)) throw new EmptySlot(`o preset ${preset + 1} está vazio (apagado)`)
+    return this.presets[preset].slice()
+  }
   async writeSlot(_setlist: number, preset: number, doc: Uint8Array, name: string) {
     decodePreset(doc)
     await new Promise(r => setTimeout(r, 20))
     this.presets[preset] = doc.slice()
+    this.cleared.delete(preset)
     NAMES[preset] = name
     this.emit()
   }
@@ -153,7 +160,7 @@ export class DemoDevice implements HxDevice {
   async setGlobal(id: number, value: MP) { this.globals.set(id, value) }
   private eq = { enabled: false, values: [110, 0.707, 0, 2000, 0.707, 0, 8000, 0.707, 0, 20, 20100] }
   async renamePreset(_s: number, preset: number, name: string) { NAMES[preset] = name.trim().slice(0, 16) }
-  async deletePreset(_s: number, preset: number) { this.presets[preset] = emptyBlob(); NAMES[preset] = 'New Preset' }
+  async deletePreset(_s: number, preset: number) { this.presets[preset] = emptyBlob(); this.cleared.add(preset); NAMES[preset] = 'New Preset' }
   private snapEdit(fn: (recs: MP[]) => void) {
     const p = decodePreset(this.buf)
     const recs = (p.sections.get(10) as Map<MP, MP> | undefined)?.get(10)
