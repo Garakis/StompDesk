@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Block, Junction } from '../lib/preset'
 import { Icon, type IconName } from '../ui/Icon'
 import { contextMenu, type MenuItem } from '../ui/overlay'
+import { tr } from '../i18n'
 
 export type ChainSel = number | 'split' | 'join' | null
 
@@ -71,7 +72,7 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
           onDragOver={e => { if (canDrop) e.preventDefault() }}
           onDrop={() => { if (drag !== null && canDrop) onMove(drag, b.index); setDrag(null) }}
           onClick={() => onAdd && !full && onAdd(b)}
-          title={full ? `Já são ${MAX_BLOCKS} blocos, o máximo da HX Stomp` : onAdd ? `Adicionar bloco em ${b.path ? 'B' : 'A'}${b.slot + 1}` : ''}>
+          title={full ? tr(`Já são ${MAX_BLOCKS} blocos, o máximo da HX Stomp`, `Already ${MAX_BLOCKS} blocks, the HX Stomp maximum`) : onAdd ? tr(`Adicionar bloco em ${b.path ? 'B' : 'A'}${b.slot + 1}`, `Add block at ${b.path ? 'B' : 'A'}${b.slot + 1}`) : ''}>
           {onAdd && !full && <Icon name="plus" />}
         </div>
       )
@@ -90,7 +91,7 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
         onClick={() => onSelect(b.index)}
         onDoubleClick={() => onToggle(b)}
         onContextMenu={menuFor ? e => { onSelect(b.index); contextMenu(e, menuFor(b), `b${b.index}`) } : undefined}
-        title={`${label(b.modelId)}${g ? ` (${g})` : ''}. Duplo clique liga e desliga.`}>
+        title={`${label(b.modelId)}${g ? ` (${g})` : ''}. ${tr('Duplo clique liga e desliga.', 'Double-click to turn on or off.')}`}>
         <div className="block-sq" style={{ width: TILE, height: TILE }}><Icon name={icon} size={22} /></div>
         <div className="block-name">{label(b.modelId)}</div>
       </div>
@@ -99,7 +100,7 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
 
   const dot = (which: 'split' | 'join', x: number) => (
     <button className={'junction' + (sel === which ? ' sel' : '')} style={{ left: x, top: yA }}
-      title={which === 'split' ? 'Split: onde o caminho B sai. Clique para configurar.' : 'Join: onde o caminho B volta. Clique para configurar.'}
+      title={which === 'split' ? tr('Split: onde o caminho B sai. Clique para configurar.', 'Split: where Path B leaves. Click to configure.') : tr('Join: onde o caminho B volta. Clique para configurar.', 'Join: where Path B comes back. Click to configure.')}
       onClick={() => onSelect(which)} />
   )
 
@@ -113,12 +114,12 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
             d={`M${bx(sB)} ${yA}V${yB - r}Q${bx(sB)} ${yB} ${bx(sB) + r} ${yB}H${bx(jB) - r}Q${bx(jB)} ${yB} ${bx(jB)} ${yB - r}V${yA}`} />
         )}
       </svg>
-      <div className="io-node" style={{ left: inX, top: yA }} title="Entrada">IN</div>
-      <div className="io-node" style={{ left: outX, top: yA }} title="Saída">OUT</div>
+      <div className="io-node" style={{ left: inX, top: yA }} title={tr('Entrada', 'Input')}>IN</div>
+      <div className="io-node" style={{ left: outX, top: yA }} title={tr('Saída', 'Output')}>OUT</div>
       {blocks.map(tile)}
       {usedB && dot('split', bx(sB))}
       {usedB && dot('join', bx(jB))}
-      {!usedB && drag === null && <p className="chain-hint" style={{ left: cx(0) - TILE / 2, top: yA + TILE / 2 + 34 }}>Arraste um bloco para baixo para abrir o caminho B.</p>}
+      {!usedB && drag === null && <p className="chain-hint" style={{ left: cx(0) - TILE / 2, top: yA + TILE / 2 + 34 }}>{tr('Arraste um bloco para baixo para abrir o caminho B.', 'Drag a block down to open Path B.')}</p>}
     </div>
   )
 }

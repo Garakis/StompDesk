@@ -4,6 +4,7 @@
 // the unit writes some ints wider than MessagePack needs.
 
 import { Reader, Str, encode, same, clone, get, num, F32, F64, type MP } from './msgpack'
+import { tr } from '../i18n'
 
 const SECTION_ORDER = [0, 1, 3, 4, 2, 5, 6, 7, 10]
 export const PATH_A_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -22,7 +23,7 @@ export function decodePreset(blob: Uint8Array): Preset {
   const magic = r.read()
   r.read()                                   // offset table: recomputed on encode
   const at = r.pos
-  if ((blob[at] & 0xf0) !== 0x80) throw new Error('mapa do preset não é um fixmap')
+  if ((blob[at] & 0xf0) !== 0x80) throw new Error(tr('mapa do preset não é um fixmap', 'preset map is not a fixmap'))
   const n = blob[at] & 0x0f
   r.pos = at + 1
   const sections = new Map<MP, MP>()
@@ -34,8 +35,8 @@ export function decodePreset(blob: Uint8Array): Preset {
     sections.set(k, v)
     raw.set(k, { value: clone(v), bytes: blob.slice(a, r.pos) })
   }
-  if (!(magic instanceof Str) || !magic.text.startsWith('l6-helix')) throw new Error('não é um preset l6-helix')
-  if (r.pos !== blob.length) throw new Error('bytes sobrando depois do mapa do preset')
+  if (!(magic instanceof Str) || !magic.text.startsWith('l6-helix')) throw new Error(tr('não é um preset l6-helix', 'not an l6-helix preset'))
+  if (r.pos !== blob.length) throw new Error(tr('bytes sobrando depois do mapa do preset', 'leftover bytes after the preset map'))
   return { magic, sections, raw }
 }
 
@@ -44,7 +45,7 @@ export function encodePreset(p: Preset): Uint8Array {
   const tableLen = 48
   const tableHdr = new Uint8Array([0xda, 0, tableLen])     // str16, as the unit writes it
   const mapOff = head.length + tableHdr.length + tableLen
-  if (p.sections.size > 15) throw new Error('seções demais')
+  if (p.sections.size > 15) throw new Error(tr('seções demais', 'too many sections'))
   const parts: Uint8Array[] = [new Uint8Array([0x80 | p.sections.size])]
   let len = 1
   const offs = new Map<number, number>()
@@ -71,7 +72,7 @@ export function encodePreset(p: Preset): Uint8Array {
 export function blockList(p: Preset): MP[] {
   const s0 = p.sections.get(0)
   const list = s0 instanceof Map ? s0.get(22) : undefined
-  if (!Array.isArray(list)) throw new Error('preset sem lista de blocos (seção 0, chave 22)')
+  if (!Array.isArray(list)) throw new Error(tr('preset sem lista de blocos (seção 0, chave 22)', 'preset without a block list (section 0, key 22)'))
   return list
 }
 
@@ -130,7 +131,7 @@ export function hasPathB(blocks: Block[]) {
 function body(p: Preset, index: number): Map<MP, MP> {
   const e = blockList(p)[index]
   const b = get(e, 20)
-  if (!(b instanceof Map)) throw new Error('slot vazio')
+  if (!(b instanceof Map)) throw new Error(tr('slot vazio', 'empty slot'))
   return b
 }
 
@@ -141,7 +142,7 @@ export function setEnabled(p: Preset, index: number, on: boolean) {
 /** Set one knob, keeping the value's MessagePack type: the unit drops a block whose knob changes type. */
 export function setParam(p: Preset, index: number, k: number, value: number | boolean, sub: 0 | 1 = 0) {
   const vals = get(body(p, index).get(sub === 1 ? 12 : 11) ?? null, 4)
-  if (!Array.isArray(vals) || k >= vals.length) throw new Error('parâmetro inexistente')
+  if (!Array.isArray(vals) || k >= vals.length) throw new Error(tr('parâmetro inexistente', 'nonexistent parameter'))
   vals[k] = typedParam(vals[k], value)
 }
 
@@ -187,7 +188,9 @@ export function putEntry(p: Preset, index: number, entry: MP) {
 }
 
 /** Controller sources on an HX Stomp, by the ordinal the preset and command 0x25 use (tonepush, checked here). */
-export const CONTROL_SOURCES = ['Nenhum', 'EXP 1', 'EXP 2', 'FS1', 'FS2', 'FS3', 'FS4', 'FS5', 'MIDI CC', 'Snapshots']
+export const CONTROL_SOURCES: readonly string[] = ['Nenhum', 'EXP 1', 'EXP 2', 'FS1', 'FS2', 'FS3', 'FS4', 'FS5', 'MIDI CC', 'Snapshots']
+// source 0 reads in the current language whenever it is used
+Object.defineProperty(CONTROL_SOURCES, 0, { get: () => tr('Nenhum', 'None'), enumerable: true })
 export const SRC_MIDI = 8
 
 export interface ControllerAssignment {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Backup } from '../lib/backup'
 import type { PresetName } from '../lib/device'
+import { tr, locale } from '../i18n'
 
 /** Pick which presets of a backup go back into their slots. Nothing is written until "Restaurar". */
 export function RestoreDialog({ backup, current, device, setlist, label, onRestore, onCancel }: {
@@ -20,20 +21,21 @@ export function RestoreDialog({ backup, current, device, setlist, label, onResto
   return (
     <div className="modal-bg" onClick={onCancel}>
       <div className="modal restore" onClick={e => e.stopPropagation()}>
-        <h3>Restaurar backup</h3>
+        <h3>{tr('Restaurar backup', 'Restore backup')}</h3>
         <p className="muted small">
-          {backup.device}, setlist {backup.setlist + 1}, feito em {new Date(backup.created).toLocaleString('pt-BR')}: {backup.presets.length} presets.
+          {tr(`${backup.device}, setlist ${backup.setlist + 1}, feito em ${new Date(backup.created).toLocaleString(locale())}: ${backup.presets.length} presets.`,
+            `${backup.device}, setlist ${backup.setlist + 1}, made on ${new Date(backup.created).toLocaleString(locale())}: ${backup.presets.length} presets.`)}
         </p>
         {(otherDevice || otherSetlist) && (
           <p className="err small">
-            Atenção: este backup é {otherDevice ? `de outra pedaleira (${backup.device})` : ''}{otherDevice && otherSetlist ? ' e ' : ''}
-            {otherSetlist ? `do setlist ${backup.setlist + 1}` : ''}. Ele volta para os mesmos slots de onde saiu.
+            {tr(`Atenção: este backup é ${otherDevice ? `de outra pedaleira (${backup.device})` : ''}${otherDevice && otherSetlist ? ' e ' : ''} ${otherSetlist ? `do setlist ${backup.setlist + 1}` : ''}. Ele volta para os mesmos slots de onde saiu.`,
+              `Warning: this backup is ${otherDevice ? `from another unit (${backup.device})` : ''}${otherDevice && otherSetlist ? ' and ' : ''} ${otherSetlist ? `from setlist ${backup.setlist + 1}` : ''}. It goes back into the same slots it came from.`)}
           </p>
         )}
         <div className="restore-tools">
-          <button className="ghost small" onClick={() => setPicked(new Set(shown.map(p => p.index)))}>Marcar todos</button>
-          <button className="ghost small" onClick={() => setPicked(new Set())}>Desmarcar todos</button>
-          <label className="muted small"><input type="checkbox" checked={onlyChanged} onChange={e => setOnlyChanged(e.target.checked)} /> só os de nome diferente</label>
+          <button className="ghost small" onClick={() => setPicked(new Set(shown.map(p => p.index)))}>{tr('Marcar todos', 'Select all')}</button>
+          <button className="ghost small" onClick={() => setPicked(new Set())}>{tr('Desmarcar todos', 'Select none')}</button>
+          <label className="muted small"><input type="checkbox" checked={onlyChanged} onChange={e => setOnlyChanged(e.target.checked)} /> {tr('só os de nome diferente', 'only those with a different name')}</label>
         </div>
         <ul className="restore-list">
           {shown.map(p => {
@@ -44,22 +46,22 @@ export function RestoreDialog({ backup, current, device, setlist, label, onResto
                 <label>
                   <input type="checkbox" checked={picked.has(p.index)} onChange={() => toggle(p.index)} />
                   <span className="num">{label(p.index)}</span>
-                  <span className="pname">{p.name || '(vazio)'}</span>
-                  {diff && <span className="muted small">agora: {now || '(vazio)'}</span>}
+                  <span className="pname">{p.name || tr('(vazio)', '(empty)')}</span>
+                  {diff && <span className="muted small">{tr('agora:', 'now:')} {now || tr('(vazio)', '(empty)')}</span>}
                 </label>
               </li>
             )
           })}
         </ul>
-        <label className="small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> Baixar antes um backup do estado atual (recomendado)</label>
+        <label className="small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> {tr('Baixar antes um backup do estado atual (recomendado)', 'Download a backup of the current state first (recommended)')}</label>
         <p className="small">
-          Grava <b>{picked.size}</b> preset{picked.size === 1 ? '' : 's'} na memória da pedaleira, por cima do que estiver nesses slots.
-          Cada slot é lido de volta e conferido byte a byte. O preset ativo e as edições não salvas dele não mudam.
+          {tr('Grava', 'Writes')} <b>{picked.size}</b> preset{picked.size === 1 ? '' : 's'} {tr('na memória da pedaleira, por cima do que estiver nesses slots.', 'to the unit\'s memory, over whatever is in those slots.')}
+          {' '}{tr('Cada slot é lido de volta e conferido byte a byte. O preset ativo e as edições não salvas dele não mudam.', 'Each slot is read back and checked byte by byte. The active preset and its unsaved edits don\'t change.')}
         </p>
         <div className="modal-actions">
-          <button className="ghost" onClick={onCancel}>Cancelar</button>
+          <button className="ghost" onClick={onCancel}>{tr('Cancelar', 'Cancel')}</button>
           <button className="primary" disabled={!picked.size} onClick={() => onRestore([...picked], safety)}>
-            Restaurar {picked.size}
+            {tr('Restaurar', 'Restore')} {picked.size}
           </button>
         </div>
       </div>

@@ -4,6 +4,7 @@ import type { MP } from '../lib/msgpack'
 import { GlobalEQ } from './GlobalEQ'
 import { GLOBALS, GLOBAL_GROUPS, globalNumber, typedGlobal, type GlobalDef } from '../lib/globals'
 import { HXTRA_GLOBALS } from '../lib/hxtra'
+import { tr } from '../i18n'
 
 type Row = { def: GlobalDef; value: MP; error?: string }
 
@@ -53,11 +54,11 @@ export function GlobalSettings({ dev, hxtra, onClose }: { dev: HxDevice; hxtra?:
       <div className="modal globals" onClick={e => e.stopPropagation()}>
         <div className="globals-head">
           <h3>Global Settings</h3>
-          <button className="ghost small" onClick={onClose}>Fechar</button>
+          <button className="ghost small" onClick={onClose}>{tr('Fechar', 'Close')}</button>
         </div>
-        <p className="muted small">Valem para a pedaleira toda, não para o preset. Cada mudança vai na hora e fica gravada na HX Stomp. Os nomes são os da tela da pedaleira; onde o app não sabe o que cada número quer dizer, mostra o número.</p>
+        <p className="muted small">{tr('Valem para a pedaleira toda, não para o preset. Cada mudança vai na hora e fica gravada na HX Stomp. Os nomes são os da tela da pedaleira; onde o app não sabe o que cada número quer dizer, mostra o número.', 'These apply to the whole unit, not to the preset. Each change is sent right away and saved on the HX Stomp. The names are the ones on the unit\'s screen; where the app doesn\'t know what a number means, it shows the number.')}</p>
         {!done ? (
-          <p className="muted">Lendo da pedaleira… {loading}/{defs.length}</p>
+          <p className="muted">{tr('Lendo da pedaleira…', 'Reading from the unit…')} {loading}/{defs.length}</p>
         ) : (
           <div className="globals-body">
             <nav className="picker-groups">
@@ -66,17 +67,17 @@ export function GlobalSettings({ dev, hxtra, onClose }: { dev: HxDevice; hxtra?:
               ))}
             </nav>
             {group === 'Global EQ' ? <GlobalEQ dev={dev} /> : (<div className="globals-page">
-            {group === 'HXtra' && <p className="muted small hx-note">As configurações que o HXtra acrescenta, lidas da pedaleira. Só para ver: o firmware recusa gravá-las pelo USB (testado), então mude na própria HX Stomp, em Global Settings.</p>}
+            {group === 'HXtra' && <p className="muted small hx-note">{tr('As configurações que o HXtra acrescenta, lidas da pedaleira. Só para ver: o firmware recusa gravá-las pelo USB (testado), então mude na própria HX Stomp, em Global Settings.', 'The settings HXtra adds, read from the unit. View only: the firmware refuses to write them over USB (tested), so change them on the HX Stomp itself, in Global Settings.')}</p>}
             <table className="globals-table">
               <tbody>
                 {list.map(r => (
                   <tr key={r.def.id}>
                     <td title={`ID ${r.def.id}${r.def.note ? ` · ${r.def.note}` : ''}`}>{r.def.name}</td>
                     <td><Editor row={r} disabled={busy !== null || r.def.group === 'HXtra'} onChange={v => write(r, v)} /></td>
-                    <td className="muted small">{busy === r.def.id ? 'gravando…' : ''}</td>
+                    <td className="muted small">{busy === r.def.id ? tr('gravando…', 'saving…') : ''}</td>
                   </tr>
                 ))}
-                {!list.length && <tr><td className="muted">Nenhuma configuração desta página respondeu.</td></tr>}
+                {!list.length && <tr><td className="muted">{tr('Nenhuma configuração desta página respondeu.', 'No setting on this page responded.')}</td></tr>}
               </tbody>
             </table>
             </div>)}

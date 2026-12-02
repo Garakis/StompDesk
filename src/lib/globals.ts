@@ -10,6 +10,7 @@
 // show the raw value with an editor of its type.
 
 import { F32, type MP } from './msgpack'
+import { tr } from '../i18n'
 
 export type GlobalKind =
   | { t: 'bool'; off?: string; on?: string }
@@ -54,10 +55,10 @@ export const GLOBALS: GlobalDef[] = [
   { id: 135, name: 'Snapshot CC Send', group: 'MIDI/Tempo' },
   { id: 14, name: 'Tempo Select', group: 'MIDI/Tempo' },
   { id: 15, name: 'Global BPM', group: 'MIDI/Tempo', kind: { t: 'float', min: 30, max: 240, step: 0.1, unit: 'BPM' } },
-  { id: 16, name: 'Preset BPM', group: 'MIDI/Tempo', kind: { t: 'float', min: 30, max: 240, step: 0.1, unit: 'BPM' }, note: 'o BPM do preset carregado' },
+  { id: 16, name: 'Preset BPM', group: 'MIDI/Tempo', kind: { t: 'float', min: 30, max: 240, step: 0.1, unit: 'BPM' }, get note() { return tr('o BPM do preset carregado', 'the BPM of the loaded preset') } },
   { id: 64, name: 'Clock Source', group: 'MIDI/Tempo' },
   { id: 65, name: 'Tap Tempo Pitch', group: 'MIDI/Tempo' },
-  { id: 86, name: 'Tuner Reference', group: 'MIDI/Tempo', kind: { t: 'float', min: 425, max: 455, step: 1, unit: 'Hz' }, note: 'sem nome na tabela do firmware; 440 Hz no padrão' },
+  { id: 86, name: 'Tuner Reference', group: 'MIDI/Tempo', kind: { t: 'float', min: 425, max: 455, step: 1, unit: 'Hz' }, get note() { return tr('sem nome na tabela do firmware; 440 Hz no padrão', 'no name in the firmware table; 440 Hz by default') } },
   // Footswitches
   { id: 17, name: 'Stomp Select', group: 'Footswitches' },
   { id: 18, name: 'Preset Mode Switches', group: 'Footswitches' },

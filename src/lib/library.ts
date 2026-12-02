@@ -6,6 +6,7 @@
 // Such a slot reads here as null, and a swap with it moves the other preset and clears its old place.
 
 import { EmptySlot, type HxDevice } from './device'
+import { tr } from '../i18n'
 
 export interface PresetClip { doc: Uint8Array; name: string; from: number }
 export interface Kept { preset: number; doc: Uint8Array; name: string }
@@ -35,7 +36,7 @@ async function keep(dev: HxDevice, setlist: number, preset: number): Promise<Kep
 
 export async function copyPreset(dev: HxDevice, setlist: number, preset: number): Promise<PresetClip> {
   const k = await keep(dev, setlist, preset)
-  if (!k) throw new Error(`o preset ${preset + 1} está vazio: não há o que copiar`)
+  if (!k) throw new Error(tr(`o preset ${preset + 1} está vazio: não há o que copiar`, `preset ${preset + 1} is empty: there is nothing to copy`))
   return { doc: k.doc, name: k.name, from: preset }
 }
 
@@ -43,15 +44,15 @@ export async function copyPreset(dev: HxDevice, setlist: number, preset: number)
 async function put(dev: HxDevice, setlist: number, preset: number, doc: Uint8Array, name: string) {
   await dev.writeSlot(setlist, preset, doc, name)
   const back = await readSlotOrNull(dev, setlist, preset)
-  if (!back || !same(back, doc)) throw new Error(`o preset ${preset + 1} voltou diferente do que foi gravado`)
+  if (!back || !same(back, doc)) throw new Error(tr(`o preset ${preset + 1} voltou diferente do que foi gravado`, `preset ${preset + 1} came back different from what was written`))
   const got = await nameOf(dev, setlist, preset)
-  if (got !== name.slice(0, 16)) throw new Error(`o preset ${preset + 1} ficou com o nome "${got}"`)
+  if (got !== name.slice(0, 16)) throw new Error(tr(`o preset ${preset + 1} ficou com o nome "${got}"`, `preset ${preset + 1} ended up named "${got}"`))
 }
 
 /** Clear a slot and check it reads back empty. */
 async function wipe(dev: HxDevice, setlist: number, preset: number) {
   await dev.deletePreset(setlist, preset)
-  if (await readSlotOrNull(dev, setlist, preset)) throw new Error(`o preset ${preset + 1} não ficou vazio`)
+  if (await readSlotOrNull(dev, setlist, preset)) throw new Error(tr(`o preset ${preset + 1} não ficou vazio`, `preset ${preset + 1} did not become empty`))
 }
 
 export async function pastePreset(dev: HxDevice, setlist: number, preset: number, clip: PresetClip) {
@@ -73,10 +74,10 @@ export async function swapPresets(dev: HxDevice, setlist: number, a: number, b: 
 
 export async function renamePreset(dev: HxDevice, setlist: number, preset: number, name: string) {
   const clean = name.replace(/\0/g, '').trim().slice(0, 16)
-  if (!clean) throw new Error('nome vazio')
+  if (!clean) throw new Error(tr('nome vazio', 'empty name'))
   await dev.renamePreset(setlist, preset, clean)
   const got = await nameOf(dev, setlist, preset)
-  if (got !== clean) throw new Error(`a pedaleira mostra "${got}"`)
+  if (got !== clean) throw new Error(tr(`a pedaleira mostra "${got}"`, `the unit shows "${got}"`))
 }
 
 /** Clear a slot. Returns what was there (null if it was already empty). */

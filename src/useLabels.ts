@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { tr } from './i18n'
 
 // The firmware's model names live in the unit's firmware file, not in the protocol replies,
 // so the user names the models they use; the names stay in this browser.
@@ -18,6 +19,6 @@ export function useLabels() {
       return next
     })
   }, [])
-  const label = useCallback((id?: number) => (id === undefined ? '?' : names[id] ?? `Modelo ${id}`), [names])
+  const label = useCallback((id?: number) => (id === undefined ? '?' : names[id] ?? tr(`Modelo ${id}`, `Model ${id}`)), [names])
   return { label, rename, names }
 }

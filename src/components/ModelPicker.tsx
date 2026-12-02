@@ -2,8 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { Icon } from '../ui/Icon'
 import type { Catalog, ModelDef } from '../lib/catalog'
 import type { Favorite } from '../lib/favorites'
+import { tr } from '../i18n'
 
-const FAV = 'Favoritos'
+const FAV = 'Favoritos'    // the favorites group's key; shown through tr()
 
 /** Choose a model from the user's HX Edit catalog, by group or by name. */
 export function ModelPicker({ catalog, title, current, only, onPick, onClose, favorites, onPickFavorite, onRenameFavorite, onDeleteFavorite, onExportFavorites, onImportFavorites }: {
@@ -42,11 +43,11 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
       <div className="modal picker" onClick={e => e.stopPropagation()}>
         <div className="picker-head">
           <h3>{title}</h3>
-          <input autoFocus placeholder="Buscar modelo…" value={q} onChange={e => setQ(e.target.value)} />
-          <label className="muted small"><input type="checkbox" checked={stereo} onChange={e => setStereo(e.target.checked)} /> estéreo</label>
+          <input autoFocus placeholder={tr('Buscar modelo…', 'Search models…')} value={q} onChange={e => setQ(e.target.value)} />
+          <label className="muted small"><input type="checkbox" checked={stereo} onChange={e => setStereo(e.target.checked)} /> {tr('estéreo', 'stereo')}</label>
           {!only && (group === 'Amp' || q) && (
-            <label className="muted small" title="Amp e cab num bloco só, com o cab que o HX Edit sugere para o amp">
-              <input type="checkbox" checked={withCab} onChange={e => setWithCab(e.target.checked)} /> amp com cab
+            <label className="muted small" title={tr('Amp e cab num bloco só, com o cab que o HX Edit sugere para o amp', 'Amp and cab in a single block, with the cab HX Edit suggests for the amp')}>
+              <input type="checkbox" checked={withCab} onChange={e => setWithCab(e.target.checked)} /> {tr('amp com cab', 'amp with cab')}
             </label>
           )}
         </div>
@@ -54,7 +55,7 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
           <nav className="picker-groups">
             {favorites && (
               <button className={'ghost small' + (!q && group === FAV ? ' on' : '')} style={{ borderLeft: '3px solid #ffd60a' }}
-                onClick={() => { setGroup(FAV); setQ('') }}>{FAV} ({favorites.length})</button>
+                onClick={() => { setGroup(FAV); setQ('') }}>{tr('Favoritos', 'Favorites')} ({favorites.length})</button>
             )}
             {groups.map(g => (
               <button key={g.name} className={'ghost small' + (!q && g.name === group ? ' on' : '')}
@@ -67,19 +68,19 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
               <ul>
                 {favorites!.map(f => (
                   <li key={f.id} className="fav-row">
-                    <button onClick={() => onPickFavorite?.(f)} title={`${catalog.models[f.model]?.name ?? 'modelo ' + f.model}${f.cab !== undefined ? ' + ' + (catalog.models[f.cab]?.name ?? 'cab ' + f.cab) : ''}`}>
+                    <button onClick={() => onPickFavorite?.(f)} title={`${catalog.models[f.model]?.name ?? tr('modelo ', 'model ') + f.model}${f.cab !== undefined ? ' + ' + (catalog.models[f.cab]?.name ?? 'cab ' + f.cab) : ''}`}>
                       <span>{f.name}</span>
-                      <span className="muted small">{catalog.models[f.model]?.name ?? `id ${f.model}`}{f.cab !== undefined ? ' + cab' : ''}{f.enabled ? '' : ' · desligado'}</span>
+                      <span className="muted small">{catalog.models[f.model]?.name ?? `id ${f.model}`}{f.cab !== undefined ? ' + cab' : ''}{f.enabled ? '' : ` · ${tr('desligado', 'off')}`}</span>
                     </button>
-                    <button className="icon-btn" title="Renomear" onClick={() => onRenameFavorite?.(f)}><Icon name="pencil" /></button>
-                    <button className="icon-btn" title="Tirar dos favoritos" onClick={() => onDeleteFavorite?.(f)}><Icon name="trash" /></button>
+                    <button className="icon-btn" title={tr('Renomear', 'Rename')} onClick={() => onRenameFavorite?.(f)}><Icon name="pencil" /></button>
+                    <button className="icon-btn" title={tr('Tirar dos favoritos', 'Remove from favorites')} onClick={() => onDeleteFavorite?.(f)}><Icon name="trash" /></button>
                   </li>
                 ))}
-                {!favorites!.length && <li className="muted">Nenhum favorito ainda. No menu de um bloco, use "Salvar nos favoritos".</li>}
+                {!favorites!.length && <li className="muted">{tr('Nenhum favorito ainda. No menu de um bloco, use "Salvar nos favoritos".', 'No favorites yet. From a block\'s menu, use "Save to favorites".')}</li>}
               </ul>
               <div className="fav-actions">
-                <button className="ghost small" disabled={!favorites!.length} onClick={onExportFavorites}>Exportar arquivo</button>
-                <button className="ghost small" onClick={() => importInput.current?.click()}>Importar arquivo…</button>
+                <button className="ghost small" disabled={!favorites!.length} onClick={onExportFavorites}>{tr('Exportar arquivo', 'Export file')}</button>
+                <button className="ghost small" onClick={() => importInput.current?.click()}>{tr('Importar arquivo…', 'Import file…')}</button>
                 <input ref={importInput} type="file" accept=".json,application/json" hidden
                   onChange={e => { const f = e.target.files?.[0]; if (f) onImportFavorites?.(f); e.target.value = '' }} />
               </div>
@@ -88,7 +89,7 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
           <ul className="picker-list">
             {q && favList.map(f => (
               <li key={'fav' + f.id}>
-                <button onClick={() => onPickFavorite?.(f)}><span className="with-icon"><Icon name="star" size={13} />{f.name}</span><span className="muted small">favorito</span></button>
+                <button onClick={() => onPickFavorite?.(f)}><span className="with-icon"><Icon name="star" size={13} />{f.name}</span><span className="muted small">{tr('favorito', 'favorite')}</span></button>
               </li>
             ))}
             {list.map(m => (
@@ -99,11 +100,11 @@ export function ModelPicker({ catalog, title, current, only, onPick, onClose, fa
                 </button>
               </li>
             ))}
-            {!list.length && !(q && favList.length) && <li className="muted">Nenhum modelo.</li>}
+            {!list.length && !(q && favList.length) && <li className="muted">{tr('Nenhum modelo.', 'No models.')}</li>}
           </ul>
           )}
         </div>
-        <p className="muted small">A pedaleira preenche os valores padrão do modelo. Fica no edit buffer até você salvar.</p>
+        <p className="muted small">{tr('A pedaleira preenche os valores padrão do modelo. Fica no edit buffer até você salvar.', 'The unit fills in the model\'s default values. It stays in the edit buffer until you save.')}</p>
       </div>
     </div>
   )

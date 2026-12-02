@@ -16,6 +16,7 @@
 import type { Catalog, ModelDef, ParamDef } from './catalog'
 import type { GlobalDef } from './globals'
 import realNames from './realNames.json'
+import { tr } from '../i18n'
 
 export const NAM_MODEL = 555
 export const METRONOME_MODEL = 181
@@ -111,23 +112,23 @@ const G = 'HXtra'
 
 /** tools/setting_ids.py VIRTUAL, with each setting's values from its feature module. 209 (0xd1) is a removed one. */
 export const HXTRA_GLOBALS: GlobalDef[] = [
-  { id: 204, name: 'Tuner: ativação', group: G, kind: enumOf('Hold', 'Press'), note: 'Hold: segurar TAP abre o afinador; Press: um toque' },
-  { id: 205, name: 'Tuner: travar ajustes', group: G, kind: enumOf('Off', 'On') },
-  { id: 206, name: 'BPM: tamanho', group: G, kind: enumOf('XL', 'L', 'M', 'S', 'Off') },
-  { id: 207, name: 'BPM: cor', group: G, kind: enumOf('White', 'Gray', 'Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Tempo') },
-  { id: 208, name: 'BPM: ponto', group: G, kind: enumOf('Left', 'Right', 'Both', 'Off') },
+  { id: 204, get name() { return tr('Tuner: ativação', 'Tuner: activation') }, group: G, kind: enumOf('Hold', 'Press'), get note() { return tr('Hold: segurar TAP abre o afinador; Press: um toque', 'Hold: holding TAP opens the tuner; Press: a single tap') } },
+  { id: 205, get name() { return tr('Tuner: travar ajustes', 'Tuner: lock settings') }, group: G, kind: enumOf('Off', 'On') },
+  { id: 206, get name() { return tr('BPM: tamanho', 'BPM: size') }, group: G, kind: enumOf('XL', 'L', 'M', 'S', 'Off') },
+  { id: 207, get name() { return tr('BPM: cor', 'BPM: color') }, group: G, kind: enumOf('White', 'Gray', 'Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Tempo') },
+  { id: 208, get name() { return tr('BPM: ponto', 'BPM: dot') }, group: G, kind: enumOf('Left', 'Right', 'Both', 'Off') },
   ...[1, 2, 3, 4, 5].map((n, i) => ({ id: 210 + i, name: `FS${n} Hold`, group: G, kind: enumOf(...HOLD) })),
-  { id: 215, name: 'Breathing Line: cor', group: G, kind: enumOf('White', 'Red', 'Green', 'Blue', 'Fire', 'Ice', 'Sunset', 'Ocean', 'Aurora', 'Neon', 'Rainbow') },
-  { id: 216, name: 'Breathing Line: tipo', group: G, kind: enumOf('Off', 'Steady', 'Breathe', 'Cylon', 'Comet', 'Heart', 'Sparkle') },
-  { id: 217, name: 'Breathing Line: velocidade', group: G, kind: enumOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Tempo') },
-  ...[6, 7, 8, 9, 10].map((n, i) => ({ id: 218 + i, name: `FS${n} Function`, group: G, kind: enumOf(...FS_FUNCTION), note: `footswitch virtual, MIDI CC ${14 + n}` })),
+  { id: 215, get name() { return tr('Breathing Line: cor', 'Breathing Line: color') }, group: G, kind: enumOf('White', 'Red', 'Green', 'Blue', 'Fire', 'Ice', 'Sunset', 'Ocean', 'Aurora', 'Neon', 'Rainbow') },
+  { id: 216, get name() { return tr('Breathing Line: tipo', 'Breathing Line: type') }, group: G, kind: enumOf('Off', 'Steady', 'Breathe', 'Cylon', 'Comet', 'Heart', 'Sparkle') },
+  { id: 217, get name() { return tr('Breathing Line: velocidade', 'Breathing Line: speed') }, group: G, kind: enumOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Tempo') },
+  ...[6, 7, 8, 9, 10].map((n, i) => ({ id: 218 + i, name: `FS${n} Function`, group: G, kind: enumOf(...FS_FUNCTION), get note() { return tr(`footswitch virtual, MIDI CC ${14 + n}`, `virtual footswitch, MIDI CC ${14 + n}`) } })),
   { id: 223, name: 'Tap LED Color', group: G, kind: enumOf(...COLORS10, 'Rainbow', 'Random', 'Off') },
-  { id: 224, name: 'Path A Out', group: G, kind: enumOf('Main L/R', 'Send/USB', 'USB Only', 'Main+Snd'), note: 'Send/USB e Main+Snd mandam o caminho A para o USB 3/4' },
+  { id: 224, name: 'Path A Out', group: G, kind: enumOf('Main L/R', 'Send/USB', 'USB Only', 'Main+Snd'), get note() { return tr('Send/USB e Main+Snd mandam o caminho A para o USB 3/4', 'Send/USB and Main+Snd send Path A to USB 3/4') } },
   { id: 225, name: 'Preset LED Color', group: G, kind: enumOf(...COLORS10) },
-  { id: 226, name: 'This Preset (cor)', group: G, kind: enumOf('None', ...COLORS10), note: 'a cor do preset carregado, salva com ele' },
-  { id: 227, name: 'DSP: blocos no Edit', group: G, kind: enumOf('On', 'Off') },
+  { id: 226, get name() { return tr('This Preset (cor)', 'This Preset (color)') }, group: G, kind: enumOf('None', ...COLORS10), get note() { return tr('a cor do preset carregado, salva com ele', 'the color of the loaded preset, saved with it') } },
+  { id: 227, get name() { return tr('DSP: blocos no Edit', 'DSP: blocks in Edit') }, group: G, kind: enumOf('On', 'Off') },
   { id: 228, name: 'DSP: total', group: G, kind: enumOf('Small', 'Large', 'Off') },
-  { id: 229, name: 'DSP: no Model Browser', group: G, kind: enumOf('On', 'Off') },
+  { id: 229, get name() { return tr('DSP: no Model Browser', 'DSP: in Model Browser') }, group: G, kind: enumOf('On', 'Off') },
 ]
 export const HXTRA_PROBE_ID = 204
 
@@ -165,10 +166,10 @@ export function atCapture(inputPeakDb: number, inputKnobDb: number, c?: Capture)
 export type Zone = 'low' | 'under' | 'good' | 'hot' | 'over'
 /** Peaks in the capture's scale: a played guitar sits well inside -24..-6; past 0 it is outside the training range. */
 export const ZONES: { zone: Zone; from: number; label: string }[] = [
-  { zone: 'low', from: -Infinity, label: 'quase sem sinal' },
-  { zone: 'under', from: -36, label: 'baixo' },
-  { zone: 'good', from: -24, label: 'na faixa' },
-  { zone: 'hot', from: -6, label: 'perto do limite' },
-  { zone: 'over', from: 0, label: 'acima do que a captura aprendeu' },
+  { zone: 'low', from: -Infinity, get label() { return tr('quase sem sinal', 'almost no signal') } },
+  { zone: 'under', from: -36, get label() { return tr('baixo', 'low') } },
+  { zone: 'good', from: -24, get label() { return tr('na faixa', 'in range') } },
+  { zone: 'hot', from: -6, get label() { return tr('perto do limite', 'near the limit') } },
+  { zone: 'over', from: 0, get label() { return tr('acima do que a captura aprendeu', 'beyond what the capture learned') } },
 ]
 export const zoneOf = (db: number): Zone => [...ZONES].reverse().find(z => db >= z.from)!.zone

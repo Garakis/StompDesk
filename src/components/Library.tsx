@@ -3,6 +3,7 @@ import type { IrInfo, PresetName } from '../lib/device'
 import { Icon } from '../ui/Icon'
 import type { Capture } from '../lib/hxtra'
 import { contextMenu, MenuButton, type MenuItem } from '../ui/overlay'
+import { tr } from '../i18n'
 
 export interface PresetActions {
   select: (i: number) => void
@@ -47,23 +48,23 @@ export function Library({ list, current, label, busy, clip, swapFrom, canHlx, ma
   const presetMenu = (p: PresetName): MenuItem[] => {
     const empty = p.name === EMPTY
     return [
-      { label: 'Carregar', icon: 'play', onSelect: () => actions.select(p.index), disabled: p.index === current },
-      { label: 'Renomear', icon: 'pencil', hint: 'duplo clique', onSelect: () => setEditing(p.index) },
+      { label: tr('Carregar', 'Load'), icon: 'play', onSelect: () => actions.select(p.index), disabled: p.index === current },
+      { label: tr('Renomear', 'Rename'), icon: 'pencil', hint: tr('duplo clique', 'double-click'), onSelect: () => setEditing(p.index) },
       { sep: true },
-      { label: 'Copiar', icon: 'copy', onSelect: () => actions.copy(p.index), disabled: empty },
-      { label: clip ? `Colar "${clip}"` : 'Colar', icon: 'paste', onSelect: () => actions.paste(p.index), disabled: !clip },
-      { label: 'Trocar de lugar com…', icon: 'swap', onSelect: () => actions.swapStart(p.index) },
+      { label: tr('Copiar', 'Copy'), icon: 'copy', onSelect: () => actions.copy(p.index), disabled: empty },
+      { label: clip ? tr(`Colar "${clip}"`, `Paste "${clip}"`) : tr('Colar', 'Paste'), icon: 'paste', onSelect: () => actions.paste(p.index), disabled: !clip },
+      { label: tr('Trocar de lugar com…', 'Swap places with…'), icon: 'swap', onSelect: () => actions.swapStart(p.index) },
       { sep: true },
-      { label: 'Exportar .hlx', icon: 'download', onSelect: () => actions.exportHlx(p.index), disabled: empty || !canHlx },
-      { label: 'Importar .hlx aqui…', icon: 'upload', onSelect: () => actions.importHlx(p.index), disabled: !canHlx },
+      { label: tr('Exportar .hlx', 'Export .hlx'), icon: 'download', onSelect: () => actions.exportHlx(p.index), disabled: empty || !canHlx },
+      { label: tr('Importar .hlx aqui…', 'Import .hlx here…'), icon: 'upload', onSelect: () => actions.importHlx(p.index), disabled: !canHlx },
       { sep: true },
-      { label: 'Apagar', icon: 'trash', danger: true, onSelect: () => actions.clear(p.index), disabled: empty },
+      { label: tr('Apagar', 'Delete'), icon: 'trash', danger: true, onSelect: () => actions.clear(p.index), disabled: empty },
     ]
   }
   const irMenu = (x: IrInfo): MenuItem[] => [
-    { label: 'Renomear', icon: 'pencil', onSelect: () => ir.rename(x) },
+    { label: tr('Renomear', 'Rename'), icon: 'pencil', onSelect: () => ir.rename(x) },
     { sep: true },
-    { label: 'Apagar da pedaleira', icon: 'trash', danger: true, onSelect: () => ir.remove(x) },
+    { label: tr('Apagar da pedaleira', 'Delete from the unit'), icon: 'trash', danger: true, onSelect: () => ir.remove(x) },
   ]
 
   return (
@@ -78,20 +79,20 @@ export function Library({ list, current, label, busy, clip, swapFrom, canHlx, ma
       {tab === 'presets' && <>
         <label className="lib-search">
           <Icon name="search" />
-          <input placeholder="Buscar preset" value={filter} onChange={e => setFilter(e.target.value)}
+          <input placeholder={tr('Buscar preset', 'Search presets')} value={filter} onChange={e => setFilter(e.target.value)}
             onKeyDown={e => { if (e.key === 'Escape') setFilter('') }} />
         </label>
         {swapFrom !== null && (
           <div className="lib-mode">
             <Icon name="swap" />
-            <span>Escolha o preset que troca de lugar com <b>{label(swapFrom)}</b></span>
-            <button className="link" onClick={actions.swapCancel}>Cancelar</button>
+            <span>{tr('Escolha o preset que troca de lugar com', 'Choose the preset to swap places with')} <b>{label(swapFrom)}</b></span>
+            <button className="link" onClick={actions.swapCancel}>{tr('Cancelar', 'Cancel')}</button>
           </div>
         )}
         {swapFrom === null && clip && (
           <div className="lib-mode subtle">
             <Icon name="copy" />
-            <span>Copiado: <b>{clip}</b>. Cole pelo menu de um preset.</span>
+            <span>{tr('Copiado:', 'Copied:')} <b>{clip}</b>. {tr('Cole pelo menu de um preset.', 'Paste it from a preset\'s menu.')}</span>
           </div>
         )}
         <ol className="preset-list">
@@ -111,36 +112,36 @@ export function Library({ list, current, label, busy, clip, swapFrom, canHlx, ma
                     onClick={() => (swapFrom !== null ? (swapFrom !== p.index && actions.swapWith(p.index)) : actions.select(p.index))}
                     onDoubleClick={() => manage && swapFrom === null && setEditing(p.index)}>
                     <span className="slot-no">{label(p.index)}</span>
-                    <span className="preset-name">{empty ? 'Vazio' : p.name}</span>
+                    <span className="preset-name">{empty ? tr('Vazio', 'Empty') : p.name}</span>
                   </button>
                 )}
                 {manage && editing !== p.index && swapFrom === null && (
-                  <MenuButton owner={`p${p.index}`} title={`Opções de ${label(p.index)}`} className="row-menu" items={() => presetMenu(p)} />
+                  <MenuButton owner={`p${p.index}`} title={tr(`Opções de ${label(p.index)}`, `Options for ${label(p.index)}`)} className="row-menu" items={() => presetMenu(p)} />
                 )}
               </li>
             )
           })}
-          {!shown.length && <li className="lib-empty">Nenhum preset com "{filter}".</li>}
+          {!shown.length && <li className="lib-empty">{tr(`Nenhum preset com "${filter}".`, `No presets matching "${filter}".`)}</li>}
         </ol>
       </>}
 
       {tab === 'irs' && <>
         <div className="lib-toolbar">
-          <button className="btn small" disabled={busy} onClick={ir.upload} title="Um IR (.wav) ou uma captura NAM A2 Lite (.nam), que o app converte como o HXtra"><Icon name="upload" />Enviar .wav ou .nam</button>
-          <button className="icon-btn" title="Ler a lista de novo" onClick={ir.refresh}><Icon name="refresh" /></button>
+          <button className="btn small" disabled={busy} onClick={ir.upload} title={tr('Um IR (.wav) ou uma captura NAM A2 Lite (.nam), que o app converte como o HXtra', 'An IR (.wav) or a NAM A2 Lite capture (.nam), which the app converts the way HXtra does')}><Icon name="upload" />{tr('Enviar .wav ou .nam', 'Upload .wav or .nam')}</button>
+          <button className="icon-btn" title={tr('Ler a lista de novo', 'Read the list again')} onClick={ir.refresh}><Icon name="refresh" /></button>
         </div>
         <ol className="preset-list">
-          {irs === null && <li className="lib-empty">Lendo…</li>}
-          {irs?.length === 0 && <li className="lib-empty">Nenhum IR na pedaleira.</li>}
+          {irs === null && <li className="lib-empty">{tr('Lendo…', 'Reading…')}</li>}
+          {irs?.length === 0 && <li className="lib-empty">{tr('Nenhum IR na pedaleira.', 'No IRs on the unit.')}</li>}
           {irs?.map(x => (
             <li key={x.slot} className="preset-item" title={x.md5 ? `MD5 ${x.md5}` : undefined}
               onContextMenu={e => contextMenu(e, irMenu(x), `ir${x.slot}`)}>
               <div className="preset-main static">
                 <span className="slot-no">{String(x.slot + 1).padStart(3, '0')}</span>
-                <span className="preset-name">{x.name || 'Sem nome'}</span>
+                <span className="preset-name">{x.name || tr('Sem nome', 'Untitled')}</span>
                 {captures[x.slot] && (
-                  <span className="ir-badge" title={[captures[x.slot]!.inputDbu !== undefined && `Calibrada a ${captures[x.slot]!.inputDbu!.toFixed(1)} dBu`,
-                    captures[x.slot]!.loudness !== undefined && `loudness ${captures[x.slot]!.loudness!.toFixed(1)} dB`].filter(Boolean).join(', ') || 'Captura NAM sem calibração'}>
+                  <span className="ir-badge" title={[captures[x.slot]!.inputDbu !== undefined && tr(`Calibrada a ${captures[x.slot]!.inputDbu!.toFixed(1)} dBu`, `Calibrated at ${captures[x.slot]!.inputDbu!.toFixed(1)} dBu`),
+                    captures[x.slot]!.loudness !== undefined && `loudness ${captures[x.slot]!.loudness!.toFixed(1)} dB`].filter(Boolean).join(', ') || tr('Captura NAM sem calibração', 'NAM capture without calibration')}>
                     NAM{captures[x.slot]!.inputDbu !== undefined ? ` ${captures[x.slot]!.inputDbu!.toFixed(0)} dBu` : ''}
                   </span>
                 )}

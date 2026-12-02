@@ -3,6 +3,7 @@ import { ask } from '../ui/overlay'
 import type { HxDevice } from '../lib/device'
 import { F32 } from '../lib/msgpack'
 import { EQ_ENABLED_ID, EQ_FIRST_ID, EQ_PARAMS, eqResponse, formatEq, type GlobalEq } from '../lib/eq'
+import { tr } from '../i18n'
 
 const W = 560, H = 170, DB = 15
 const FMIN = 20, FMAX = 20000
@@ -44,19 +45,19 @@ export function GlobalEQ({ dev }: { dev: HxDevice }) {
     run(async () => { await dev.setGlobal(EQ_FIRST_ID + i, new F32(x)) })
   }
 
-  if (!eq) return <p className="muted">{err ?? 'Lendo o Global EQ…'}</p>
+  if (!eq) return <p className="muted">{err ?? tr('Lendo o Global EQ…', 'Reading the Global EQ…')}</p>
 
   return (
     <div className="geq">
       <div className="geq-head">
         <button className={eq.enabled ? 'toggle on' : 'toggle'} disabled={busy}
-          onClick={() => run(async () => { await dev.setGlobal(EQ_ENABLED_ID, !eq.enabled) })}>{eq.enabled ? 'Ligado' : 'Desligado'}</button>
-        <span className="muted small">Vale para as saídas da pedaleira, em todos os presets.</span>
+          onClick={() => run(async () => { await dev.setGlobal(EQ_ENABLED_ID, !eq.enabled) })}>{eq.enabled ? tr('Ligado', 'On') : tr('Desligado', 'Off')}</button>
+        <span className="muted small">{tr('Vale para as saídas da pedaleira, em todos os presets.', 'Applies to the unit\'s outputs, in every preset.')}</span>
         <div className="spacer" />
         <button className="ghost small" disabled={busy}
-          onClick={async () => { if (await ask.confirm({ title: 'Voltar o Global EQ ao padrão de fábrica?', body: 'Os valores atuais se perdem.', confirm: 'Voltar ao padrão', danger: true })) run(() => dev.resetGlobalEQ()) }}>Padrão de fábrica</button>
+          onClick={async () => { if (await ask.confirm({ title: tr('Voltar o Global EQ ao padrão de fábrica?', 'Reset the Global EQ to factory defaults?'), body: tr('Os valores atuais se perdem.', 'The current values will be lost.'), confirm: tr('Voltar ao padrão', 'Reset'), danger: true })) run(() => dev.resetGlobalEQ()) }}>{tr('Padrão de fábrica', 'Factory defaults')}</button>
       </div>
-      <svg className={'geq-curve' + (eq.enabled ? '' : ' off')} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Curva de resposta do Global EQ">
+      <svg className={'geq-curve' + (eq.enabled ? '' : ' off')} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr('Curva de resposta do Global EQ', 'Global EQ response curve')}>
         {[100, 1000, 10000].map(f => <line key={f} x1={xOf(f)} x2={xOf(f)} y1={0} y2={H} className="geq-grid" />)}
         {[-12, -6, 6, 12].map(d => <line key={d} x1={0} x2={W} y1={yOf(d)} y2={yOf(d)} className="geq-grid" />)}
         <line x1={0} x2={W} y1={yOf(0)} y2={yOf(0)} className="geq-zero" />
@@ -80,7 +81,7 @@ export function GlobalEQ({ dev }: { dev: HxDevice }) {
           )
         })}
       </div>
-      <p className="muted small">A curva é um desenho aproximado, com filtros de livro; o som é o da pedaleira. Cada valor é gravado ao soltar o controle e lido de volta.</p>
+      <p className="muted small">{tr('A curva é um desenho aproximado, com filtros de livro; o som é o da pedaleira. Cada valor é gravado ao soltar o controle e lido de volta.', 'The curve is an approximate drawing using textbook filters; the sound is the unit\'s own. Each value is written when you release the control and read back.')}</p>
       {err && <p className="err small">{err}</p>}
     </div>
   )

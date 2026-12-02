@@ -5,6 +5,7 @@
 import { decode, encode, F32, get, num, text, Str, type MP } from './msgpack'
 import type { GlobalEq } from './eq'
 import { ProtocolError, Stream, UsbLink } from './usb'
+import { tr } from '../i18n'
 
 const EDITOR = { local: 0x1000, remote: 0x03ed, svc: 6 }
 const LIBRARIAN = { local: 0x1001, remote: 0x03ef, svc: 2 }
@@ -75,7 +76,7 @@ class Channel {
     v.setUint16(0, 1, true); v.setUint16(2, spec.svc, true); v.setUint32(4, 1, true); sel[8] = spec.svc
     await ch.writeRaw(sel)
     const { body } = await ch.readMsg(timeout)
-    if (body.length !== 1 || body[0] !== spec.svc) throw new HxError(`serviço ${spec.svc}: resposta inesperada`)
+    if (body.length !== 1 || body[0] !== spec.svc) throw new HxError(tr(`serviço ${spec.svc}: resposta inesperada`, `service ${spec.svc}: unexpected reply`))
     return ch
   }
 
@@ -85,13 +86,13 @@ class Channel {
   }
 
   async readMsg(ms: number) {
-    const h = await this.st.read(8, ms, 'cabeçalho')
+    const h = await this.st.read(8, ms, tr('cabeçalho', 'header'))
     const v = new DataView(h.buffer, h.byteOffset, 8)
     const len = v.getUint32(4, true)
     const parts: Uint8Array[] = []
     let got = 0
     while (got < len) {
-      const p = await this.st.read(Math.min(len - got, 0x400), ms, 'corpo')
+      const p = await this.st.read(Math.min(len - got, 0x400), ms, tr('corpo', 'body'))
       parts.push(p); got += p.length
       await this.st.windowUpdate()
     }
@@ -109,7 +110,7 @@ class Channel {
       const req = encode(new Map<MP, MP>([[K_SEQ, this.seq], [K_CMD, cmd], [K_PARAMS, params]]), { binAsStr: true })
       await this.writeRaw(concat2(hdr(1, this.svc, req.length), req))
       let rep = decode((await this.readMsg(timeout)).body)
-      if (!(rep instanceof Map)) throw new HxError(`cmd 0x${cmd.toString(16)}: resposta não é um mapa`)
+      if (!(rep instanceof Map)) throw new HxError(tr(`cmd 0x${cmd.toString(16)}: resposta não é um mapa`, `cmd 0x${cmd.toString(16)}: reply is not a map`))
       if (rep.get(K_STATUS) === 1) {
         // accepted, completes later (on the notify service)
         if (!(await this.st.waitFor(8, pendingWaitMs))) return PENDING
@@ -117,7 +118,7 @@ class Channel {
       }
       if (rep.get(K_STATUS) !== 0) {
         const err = get(rep.get(K_RESULT), K_ERR)
-        throw new HxError(`cmd 0x${cmd.toString(16)} recusado (status ${String(rep.get(K_STATUS))}, erro ${String(err)})`)
+        throw new HxError(tr(`cmd 0x${cmd.toString(16)} recusado (status ${String(rep.get(K_STATUS))}, erro ${String(err)})`, `cmd 0x${cmd.toString(16)} refused (status ${String(rep.get(K_STATUS))}, error ${String(err)})`))
       }
       return rep.get(K_RESULT) ?? null
     })
@@ -137,7 +138,7 @@ function concat2(a: Uint8Array, b: Uint8Array) {
 
 function eqFrom(r: MP | typeof PENDING): GlobalEq {
   const vals = get(r as MP, 55)
-  if (!Array.isArray(vals) || vals.length !== 11) throw new HxError('a pedaleira não devolveu o Global EQ')
+  if (!Array.isArray(vals) || vals.length !== 11) throw new HxError(tr('a pedaleira não devolveu o Global EQ', 'the unit did not return the Global EQ'))
   return { enabled: get(r as MP, 63) === true, values: vals.map(v => (v instanceof F32 ? v.value : Number(v))) }
 }
 
@@ -148,7 +149,13 @@ export function cleanName(v: MP | undefined): string {
 export interface IrInfo { slot: number; name: string; md5?: string }
 
 /** LED colours by index, as HX Edit lists them (0 = automatic, the block's own colour). */
-export const FS_COLORS = ['Automática', 'Branco', 'Vermelho', 'Laranja escuro', 'Laranja claro', 'Amarelo', 'Verde', 'Turquesa', 'Azul', 'Violeta', 'Rosa', 'Apagado']
+const FS_COLOR_NAMES: [string, string][] = [
+  ['Automática', 'Auto'], ['Branco', 'White'], ['Vermelho', 'Red'], ['Laranja escuro', 'Dark Orange'], ['Laranja claro', 'Light Orange'],
+  ['Amarelo', 'Yellow'], ['Verde', 'Green'], ['Turquesa', 'Turquoise'], ['Azul', 'Blue'], ['Violeta', 'Violet'], ['Rosa', 'Pink'], ['Apagado', 'Off'],
+]
+/** Footswitch/LED color names by index. Each entry is a getter, so it reads in the current language when used. */
+export const FS_COLORS: readonly string[] = FS_COLOR_NAMES.reduce<string[]>((a, [pt, en], i) =>
+  Object.defineProperty(a, i, { get: () => tr(pt, en), enumerable: true }), [])
 
 export interface FsAssignment { kind: 'bypass' | 'param'; block: number; sub: number; param: number; label: string; rgb?: number }
 export interface Footswitch { index: number; name: string | null; color: number; momentary: boolean; assignments: FsAssignment[] }
@@ -323,7 +330,7 @@ export class UsbDevice implements HxDevice {
     const r = await this.ed.request(CMD.GET_EDITBUF, null, 8000)
     if (r instanceof Str) return r.bytes
     if (r instanceof Uint8Array) return r
-    throw new HxError('o edit buffer não veio como bytes')
+    throw new HxError(tr('o edit buffer não veio como bytes', 'the edit buffer did not come as bytes'))
   }
 
   async setPresetBlob(blob: Uint8Array) {
@@ -358,7 +365,7 @@ export class UsbDevice implements HxDevice {
       [K_OBJECT, object], [0x64, new Map<MP, MP>([[23, paired], [25, model], [26, paired ? cab : -1]])],
     ]), 8000)
     const entry = get(r as MP, 24)
-    if (!(entry instanceof Map)) throw new HxError('a pedaleira não devolveu o bloco novo')
+    if (!(entry instanceof Map)) throw new HxError(tr('a pedaleira não devolveu o bloco novo', 'the unit did not return the new block'))
     return entry
   }
 
@@ -377,7 +384,7 @@ export class UsbDevice implements HxDevice {
     const r = await lib.request(0x04, new Map<MP, MP>([[K_SETLIST, setlist], [K_PRESET, preset]]), 10000)
     if (r instanceof Str) return r.bytes
     if (r instanceof Uint8Array) return r
-    throw new EmptySlot(`o preset ${preset + 1} está vazio (apagado)`)
+    throw new EmptySlot(tr(`o preset ${preset + 1} está vazio (apagado)`, `preset ${preset + 1} is empty (cleared)`))
   }
 
   async writeSlot(setlist: number, preset: number, doc: Uint8Array, name: string) {
@@ -416,9 +423,9 @@ export class UsbDevice implements HxDevice {
   }
 
   async uploadIR(slot: number, name: string, samples: Float32Array) {
-    if (!samples.length) throw new HxError('IR vazio')
-    if (samples.length > 2048) throw new HxError(`${samples.length} amostras: a HX Stomp guarda no máximo 2048`)
-    if (samples.some(x => !Number.isFinite(x))) throw new HxError('o IR tem amostras inválidas')
+    if (!samples.length) throw new HxError(tr('IR vazio', 'empty IR'))
+    if (samples.length > 2048) throw new HxError(tr(`${samples.length} amostras: a HX Stomp guarda no máximo 2048`, `${samples.length} samples: the HX Stomp holds at most 2048`))
+    if (samples.some(x => !Number.isFinite(x))) throw new HxError(tr('o IR tem amostras inválidas', 'the IR has invalid samples'))
     const clean = name.replace(/\0/g, '').trim().slice(0, 31) || `IR ${slot + 1}`
     const code = samples.length <= 1024 ? 2 : 3          // declares 1024 or 2048 samples, never fewer than sent
     const lib = await this.library()
@@ -430,7 +437,7 @@ export class UsbDevice implements HxDevice {
       // the same name in the slot would look finished before the write starts: empty it first
       await lib.request(0x0f, new Map<MP, MP>([[0x70, slot]]), 8000)
       await lib.request(0xfe, new Map(), 5000)
-      if (!(await this.waitIRs(irs => !irs.some(i => i.slot === slot)))) throw new HxError(`o slot ${slot + 1} não esvaziou`)
+      if (!(await this.waitIRs(irs => !irs.some(i => i.slot === slot)))) throw new HxError(tr(`o slot ${slot + 1} não esvaziou`, `slot ${slot + 1} did not empty`))
       await this.irBootstrap(lib)
     }
     const bytes = new Uint8Array(samples.length * 4)
@@ -445,7 +452,7 @@ export class UsbDevice implements HxDevice {
       [123, false], [124, false], [125, 0], [K_PBLOB, bytes],
     ]), 20000, 4000)
     await lib.request(0xfe, new Map(), 5000)                                       // END
-    if (!(await this.waitIRs(holds))) throw new HxError(`a pedaleira aceitou o IR, mas o slot ${slot + 1} ainda não mostra "${clean}"`)
+    if (!(await this.waitIRs(holds))) throw new HxError(tr(`a pedaleira aceitou o IR, mas o slot ${slot + 1} ainda não mostra "${clean}"`, `the unit accepted the IR, but slot ${slot + 1} does not show "${clean}" yet`))
   }
 
   async renameIR(slot: number, name: string) {
@@ -462,14 +469,14 @@ export class UsbDevice implements HxDevice {
     await this.irBootstrap(lib)
     await lib.request(0x0f, new Map<MP, MP>([[0x70, slot]]), 8000)
     await lib.request(0xfe, new Map(), 5000)
-    if (!(await this.waitIRs(irs => !irs.some(i => i.slot === slot)))) throw new HxError(`o slot ${slot + 1} não esvaziou`)
+    if (!(await this.waitIRs(irs => !irs.some(i => i.slot === slot)))) throw new HxError(tr(`o slot ${slot + 1} não esvaziou`, `slot ${slot + 1} did not empty`))
   }
 
   async readIR(slot: number) {
     const lib = await this.library()
     const r = await lib.request(0x0b, new Map<MP, MP>([[0x70, slot]]), 8000)
     const b = r instanceof Uint8Array ? r : r && typeof r === 'object' && 'bytes' in r ? (r as { bytes: Uint8Array }).bytes : null
-    if (!b) throw new HxError(`o slot ${slot + 1} não devolveu amostras`)
+    if (!b) throw new HxError(tr(`o slot ${slot + 1} não devolveu amostras`, `slot ${slot + 1} returned no samples`))
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
     const out = new Float32Array(b.byteLength >> 2)
     for (let i = 0; i < out.length; i++) out[i] = dv.getFloat32(4 * i, true)

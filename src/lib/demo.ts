@@ -7,6 +7,7 @@ import { EmptySlot, type Current, type Footswitch, type HxDevice, type PresetNam
 import { clone, F32, Str, type MP } from './msgpack'
 import { decodePreset, encodePreset, readBlocks, blockList, BLOCK_TYPE, EMPTY_TYPE } from './preset'
 import { H, W } from './mirror'
+import { tr } from '../i18n'
 
 const EQ_IDS = Array.from({ length: 11 }, (_, i) => 190 + i)
 
@@ -124,7 +125,7 @@ export class DemoDevice implements HxDevice {
   private cleared = new Set<number>()
   async readSlot(_setlist: number, preset: number) {
     await new Promise(r => setTimeout(r, 15))
-    if (this.cleared.has(preset)) throw new EmptySlot(`o preset ${preset + 1} está vazio (apagado)`)
+    if (this.cleared.has(preset)) throw new EmptySlot(tr(`o preset ${preset + 1} está vazio (apagado)`, `preset ${preset + 1} is empty (cleared)`))
     return this.presets[preset].slice()
   }
   async writeSlot(_setlist: number, preset: number, doc: Uint8Array, name: string) {
@@ -143,7 +144,7 @@ export class DemoDevice implements HxDevice {
   async listIRs() { return this.irs.map(i => ({ ...i })) }
   async uploadIR(slot: number, name: string, samples: Float32Array) {
     this.samples.set(slot, samples)
-    if (samples.length > 2048) throw new Error('máximo 2048 amostras')
+    if (samples.length > 2048) throw new Error(tr('máximo 2048 amostras', 'at most 2048 samples'))
     await new Promise(r => setTimeout(r, 300))
     this.irs = [...this.irs.filter(i => i.slot !== slot), { slot, name, md5: samplesMd5(samples) }].sort((a, b) => a.slot - b.slot)
   }
@@ -153,7 +154,7 @@ export class DemoDevice implements HxDevice {
   async getFootswitch(fs: number) { return structuredClone(this.fs[fs]) }
   async assignBypass(block: number, fs: number) {
     this.fs.forEach(f => { f.assignments = f.assignments.filter(a => !(a.kind === 'bypass' && a.block === block)) })
-    this.fs[fs].assignments.push({ kind: 'bypass', block, sub: 0, param: 0, label: `Bloco ${block}` })
+    this.fs[fs].assignments.push({ kind: 'bypass', block, sub: 0, param: 0, label: tr(`Bloco ${block}`, `Block ${block}`) })
     this.modified = true; this.emit()
   }
   async unassignBypass(block: number, fs: number) { this.fs[fs].assignments = this.fs[fs].assignments.filter(a => !(a.kind === 'bypass' && a.block === block)); this.modified = true; this.emit() }
@@ -162,7 +163,7 @@ export class DemoDevice implements HxDevice {
   async setFootswitchMomentary(fs: number, on: boolean) { this.fs[fs].momentary = on; this.modified = true; this.emit() }
   private globals = new Map<number, MP>([[9, 0], [10, false], [11, true], [12, 3], [13, 3], [15, new F32(120)], [16, new F32(120)],
     [26, true], [33, true], [76, 0], [77, 3], [86, new F32(440)]])
-  async getGlobal(id: number) { if (!this.globals.has(id)) throw new Error('cmd 0x18 recusado (erro -3)'); return this.globals.get(id)! }
+  async getGlobal(id: number) { if (!this.globals.has(id)) throw new Error(tr('cmd 0x18 recusado (erro -3)', 'cmd 0x18 refused (error -3)')); return this.globals.get(id)! }
   async setGlobal(id: number, value: MP) { this.globals.set(id, value) }
   private eq = { enabled: false, values: [110, 0.707, 0, 2000, 0.707, 0, 8000, 0.707, 0, 20, 20100] }
   async renamePreset(_s: number, preset: number, name: string) { NAMES[preset] = name.trim().slice(0, 16) }
@@ -224,7 +225,7 @@ export class DemoDevice implements HxDevice {
     const p = decodePreset(this.buf)
     const body = (blockList(p)[object] as Map<MP, MP>).get(20) as Map<MP, MP>
     const vals = (body.get(sub === 1 ? 12 : 11) as Map<MP, MP>).get(4) as MP[]
-    if (!(value instanceof F32) || !(vals[index] instanceof F32)) throw new Error('demo: só knobs float, como na pedaleira testada')
+    if (!(value instanceof F32) || !(vals[index] instanceof F32)) throw new Error(tr('demo: só knobs float, como na pedaleira testada', 'demo: float knobs only, as on the unit tested'))
     vals[index] = value
     this.buf = encodePreset(p); this.modified = true
     this.emit()
@@ -296,8 +297,8 @@ export class DemoDevice implements HxDevice {
     g.strokeStyle = '#5a6a88'; g.beginPath(); g.moveTo(4, 103); g.lineTo(14, 103); g.stroke()
     g.fillStyle = '#9fb0cc'; g.font = '13px system-ui'
     g.fillText(`Knobs: ${this.knobs.join('  ')}`, 10, 170)
-    g.fillText(`Último controle: ${this.lastKey || '-'}`, 10, 192)
-    g.fillText(this.modified ? 'Editado (não salvo)' : 'Salvo', 10, 214)
+    g.fillText(tr(`Último controle: ${this.lastKey || '-'}`, `Last control: ${this.lastKey || '-'}`), 10, 192)
+    g.fillText(this.modified ? tr('Editado (não salvo)', 'Edited (not saved)') : tr('Salvo', 'Saved'), 10, 214)
     const img = g.getImageData(0, 0, W, H).data
     // RGB565 with red in the low bits, column-major, bottom-up (what the unit's LCD holds)
     const out = new Uint16Array(W * H)

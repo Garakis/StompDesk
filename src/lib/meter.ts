@@ -12,6 +12,7 @@
 // can route to, 7 the guitar input before any processing (the re-amp DI), 8 the other input.
 
 import { useSyncExternalStore } from 'react'
+import { tr } from '../i18n'
 
 export interface ChannelLevel { peak: number; rms: number; hold: number; clip: boolean }
 export type MeterSource = 'helper' | 'browser'
@@ -148,9 +149,9 @@ async function findStomp(): Promise<MediaDeviceInfo | null> {
 }
 
 async function openBrowser() {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('este navegador não dá acesso a entradas de áudio')
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error(tr('este navegador não dá acesso a entradas de áudio', 'this browser gives no access to audio inputs'))
   const dev = await findStomp()
-  if (!dev) throw new Error('a HX Stomp não aparece como entrada de áudio (o cabo USB está ligado?)')
+  if (!dev) throw new Error(tr('a HX Stomp não aparece como entrada de áudio (o cabo USB está ligado?)', 'the HX Stomp does not show up as an audio input (is the USB cable connected?)'))
   stream = await navigator.mediaDevices.getUserMedia({
     audio: { ...SILENT, deviceId: { exact: dev.deviceId }, channelCount: { ideal: 8 }, sampleRate: { ideal: 48000 } },
   })
@@ -187,7 +188,7 @@ async function openBrowser() {
 function fail(e: unknown) {
   stopMeter()
   const err = e as DOMException
-  const msg = err?.name === 'NotAllowedError' ? 'o navegador não deixou abrir o áudio (permissão de microfone negada)' : err?.message || String(e)
+  const msg = err?.name === 'NotAllowedError' ? tr('o navegador não deixou abrir o áudio (permissão de microfone negada)', 'the browser did not allow opening the audio (microphone permission denied)') : err?.message || String(e)
   emit({ status: 'error', error: msg, channels: 0, ch: [] })
 }
 

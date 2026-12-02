@@ -10,6 +10,7 @@
 import type { Catalog, ModelDef } from './catalog'
 import { F32, F64, get, num, Str, type MP } from './msgpack'
 import { blockList, PATH_A_SLOTS, PATH_B_SLOTS, type Preset } from './preset'
+import { tr } from '../i18n'
 
 export const HX_STOMP_DEVICE = 2162694      // 0x00210006, the MIDI identity family and member
 export const HX_STOMP_XL_DEVICE = 2162699
@@ -91,7 +92,7 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
       const ref = body.get(24)
       const id = num(get(ref ?? null, 25))
       const m = id !== undefined ? cat.models[id] : undefined
-      if (!m) { skipped.push(`posição ${index}: modelo ${id} fora do catálogo`); return }
+      if (!m) { skipped.push(tr(`posição ${index}: modelo ${id} fora do catálogo`, `position ${index}: model ${id} not in the catalog`)); return }
       const engine = num(body.get(9))
       const enabled = body.get(10) === true
       const node: Obj = { '@model': hlxModelName(m), '@position': position, '@path': path, '@enabled': enabled, '@type': blockType(engine, m), '@no_snapshot_bypass': noSnap(index) }
@@ -102,14 +103,14 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
       if (engine === 8 && extra.length) node['@trails'] = plain(extra.shift()!)
       // The edit buffer pads some models with zeros the stored preset doesn't keep; anything else is reported.
       const named = extra.filter(v => plain(v) !== 0 && plain(v) !== false)
-      if (named.length) skipped.push(`${m.name}: ${named.length} valor(es) sem nome no HX Edit`)
+      if (named.length) skipped.push(tr(`${m.name}: ${named.length} valor(es) sem nome no HX Edit`, `${m.name}: ${named.length} ${named.length === 1 ? 'value' : 'values'} with no name in HX Edit`))
       if (node['@type'] === 1 || node['@type'] === 3) node['@bypassvolume'] = 1
       const key = `block${nb++}`
       nodeOf.set(index, key)
       const cabId = num(get(ref ?? null, 26))
       if (cabId !== undefined && cabId >= 0) {
         const cm = cat.models[cabId]
-        if (!cm) skipped.push(`cab ${cabId} fora do catálogo`)
+        if (!cm) skipped.push(tr(`cab ${cabId} fora do catálogo`, `cab ${cabId} not in the catalog`))
         else {
           const ck = `cab${nc++}`
           node['@cab'] = ck
@@ -209,7 +210,7 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
       if (!(t instanceof Map)) continue
       const source = num(get(a, 0)) ?? 0
       const where = target(num(get(a, 5)) ?? -1, num(t.get(28)) ?? 0, num(t.get(29)) ?? 0)
-      if (!where) { skipped.push(`controlador da fonte ${source} sem destino`); continue }
+      if (!where) { skipped.push(tr(`controlador da fonte ${source} sem destino`, `controller from source ${source} has no target`)); continue }
       const [node, id] = where
       const c: Obj = { '@min': plain(get(a, 2) ?? null), '@max': plain(get(a, 3) ?? null), '@controller': source }
       if (source === 8) c['@cc'] = num(get(a, 1)) ?? 0

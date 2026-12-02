@@ -27,6 +27,7 @@ import { F32, get, num, type MP } from './lib/msgpack'
 import { useLabels } from './useLabels'
 import { Icon } from './ui/Icon'
 import { ask, contextMenu, MenuButton, OverlayHost, toast, type MenuItem } from './ui/overlay'
+import { tr, useLang, setLang, getLang } from './i18n'
 import { Library } from './components/Library'
 import { Chain } from './components/Chain'
 import { CaptureMeter, MeterStrip } from './components/Meters'
@@ -39,6 +40,7 @@ import { catalogFromFiles, clearCatalog, fetchLocalCatalog, formatValue, loadSav
 type Led = { rgb: string; mode: number }
 
 export default function App() {
+  useLang()
   const [dev, setDev] = useState<HxDevice | null>(null)
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -66,11 +68,11 @@ export default function App() {
           {dev ? (
             <>
               <MeterStrip />
-              <span className="device" title={[dev.features.mirror && 'espelho da tela', dev.features.input && 'controles remotos'].filter(Boolean).join(', ') || undefined}>
+              <span className="device" title={[dev.features.mirror && tr('espelho da tela', 'screen mirror'), dev.features.input && tr('controles remotos', 'remote controls')].filter(Boolean).join(', ') || undefined}>
                 <span className="device-dot" />{dev.label}
                 {(dev.features.mirror || dev.features.input) && <span className="device-tag">HXtra</span>}
               </span>
-              <button className="btn ghost small" onClick={disconnect}>Desconectar</button>
+              <button className="btn ghost small" onClick={disconnect}>{tr('Desconectar', 'Disconnect')}</button>
             </>
           ) : null}
         </div>
@@ -106,24 +108,24 @@ function Welcome({ connecting, onConnect }: { connecting: boolean; onConnect: (d
   return (
     <main className="welcome">
       <div className="welcome-card">
-        <h1>Conecte sua HX Stomp</h1>
-        <p className="muted">Pelo cabo USB, no mesmo canal que o HX Edit usa. Com o firmware HXtra, a tela e os controles da pedaleira também aparecem aqui.</p>
+        <h1>{tr('Conecte sua HX Stomp', 'Connect your HX Stomp')}</h1>
+        <p className="muted">{tr('Pelo cabo USB, no mesmo canal que o HX Edit usa. Com o firmware HXtra, a tela e os controles da pedaleira também aparecem aqui.', 'Over the USB cable, on the same channel HX Edit uses. With the HXtra firmware, the unit\'s screen and controls show up here too.')}</p>
         <div className="cta">
           {paired && (
             <button className="btn primary large" disabled={connecting} onClick={() => onConnect(false, paired)}>
-              <Icon name="cable" />{connecting ? 'Conectando…' : `Conectar ${paired.productName || 'HX Stomp'}`}
+              <Icon name="cable" />{connecting ? tr('Conectando…', 'Connecting…') : tr(`Conectar ${paired.productName || 'HX Stomp'}`, `Connect ${paired.productName || 'HX Stomp'}`)}
             </button>
           )}
           <button className={'btn large' + (paired ? '' : ' primary')} disabled={!usb || connecting} onClick={() => onConnect(false)}>
-            {connecting && !paired ? 'Conectando…' : paired ? 'Outra pedaleira…' : 'Conectar via USB'}
+            {connecting && !paired ? tr('Conectando…', 'Connecting…') : paired ? tr('Outra pedaleira…', 'Another unit…') : tr('Conectar via USB', 'Connect via USB')}
           </button>
-          <button className="btn ghost large" disabled={connecting} onClick={() => onConnect(true)}>Modo demo</button>
+          <button className="btn ghost large" disabled={connecting} onClick={() => onConnect(true)}>{tr('Modo demo', 'Demo mode')}</button>
         </div>
-        {!usb && <p className="err">Este navegador não tem WebUSB. Use Chrome ou Edge no computador.</p>}
+        {!usb && <p className="err">{tr('Este navegador não tem WebUSB. Use Chrome ou Edge no computador.', 'This browser has no WebUSB. Use Chrome or Edge on a computer.')}</p>}
         <ul className="checklist">
-          <li><Icon name="check" />Feche o HX Edit antes: só um programa por vez fala com a pedaleira.</li>
-          <li><Icon name="check" />As edições ficam no que está tocando. A memória só muda quando você salva.</li>
-          <li><Icon name="check" />No Linux, o Chrome pode precisar de uma regra udev para o USB (vendor 0e41).</li>
+          <li><Icon name="check" />{tr('Feche o HX Edit antes: só um programa por vez fala com a pedaleira.', 'Close HX Edit first: only one program at a time can talk to the unit.')}</li>
+          <li><Icon name="check" />{tr('As edições ficam no que está tocando. A memória só muda quando você salva.', 'Edits change what is playing. The memory only changes when you save.')}</li>
+          <li><Icon name="check" />{tr('No Linux, o Chrome pode precisar de uma regra udev para o USB (vendor 0e41).', 'On Linux, Chrome may need a udev rule for USB (vendor 0e41).')}</li>
         </ul>
       </div>
     </main>
@@ -160,7 +162,7 @@ function Editor({ dev }: { dev: HxDevice }) {
       if (id === undefined) return '?'
       const own = userLabels.names[id]
       const name = catalog?.models[id]?.name
-      return own ?? (realNames && name ? realName(name) : undefined) ?? name ?? `Modelo ${id}`
+      return own ?? (realNames && name ? realName(name) : undefined) ?? name ?? tr(`Modelo ${id}`, `Model ${id}`)
     },
     rename: userLabels.rename,
   }
@@ -191,7 +193,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   const flush = useRef<() => Promise<void>>(async () => {})
 
   useEffect(() => {
-    task('Lendo a pedaleira…', async () => {
+    task(tr('Lendo a pedaleira…', 'Reading the unit…'), async () => {
       await reload()
       const c = await dev.current()
       setList(await dev.presetList(c.setlist))
@@ -278,7 +280,7 @@ function Editor({ dev }: { dev: HxDevice }) {
     let model = m.num, cab: number | undefined
     if (target.mode === 'cab') { model = target.amp!; cab = m.num }
     else if (m.group === 'Amp' && withCab) cab = target.cab ?? m.irCab ?? m.cab
-    task(`Carregando ${m.name}…`, async () => {
+    task(tr(`Carregando ${m.name}…`, `Loading ${m.name}…`), async () => {
       await flush.current()
       quietUntil.current = Date.now() + 3000
       // 0x28 rebuilds the block with default knobs (seen on a unit: Drive 0.9 went back to 0.39 on a cab
@@ -298,16 +300,16 @@ function Editor({ dev }: { dev: HxDevice }) {
   const [favorites, setFavorites] = useState<Favorite[]>(() => loadFavorites())
   const updateFavorites = (list: Favorite[]) => { saveFavorites(list); setFavorites(list) }
   const saveFavorite = async (b: Block) => {
-    const name = await ask.prompt({ title: 'Salvar nos favoritos', body: 'O bloco vai com os knobs como estão agora e fica neste navegador.', value: labels.label(b.modelId), maxLength: 40, confirm: 'Salvar' })
+    const name = await ask.prompt({ title: tr('Salvar nos favoritos', 'Save to favorites'), body: tr('O bloco vai com os knobs como estão agora e fica neste navegador.', 'The block is saved with its knobs as they are now, in this browser.'), value: labels.label(b.modelId), maxLength: 40, confirm: tr('Salvar', 'Save') })
     if (name === null) return
     updateFavorites([...favorites, favoriteFrom(b, name)])
-    setNote(`"${name.trim() || 'Favorito'}" salvo nos favoritos deste navegador.`)
+    setNote(tr(`"${name.trim() || 'Favorito'}" salvo nos favoritos deste navegador.`, `"${name.trim() || 'Favorite'}" saved to this browser's favorites.`))
   }
   const pickFavorite = (f: Favorite) => {
     const target = picking
     setPicking(null)
     if (!target) return
-    task(`Inserindo ${f.name}…`, async () => {
+    task(tr(`Inserindo ${f.name}…`, `Inserting ${f.name}…`), async () => {
       await flush.current()
       quietUntil.current = Date.now() + 3000
       const entry = await dev.setModel(target.index, f.model, catDefaults(catalog?.models[f.model]), f.cab,
@@ -326,11 +328,11 @@ function Editor({ dev }: { dev: HxDevice }) {
     })
   }
   const renameFavorite = async (f: Favorite) => {
-    const name = (await ask.prompt({ title: 'Renomear favorito', value: f.name, maxLength: 40, confirm: 'Renomear' }))?.trim()
+    const name = (await ask.prompt({ title: tr('Renomear favorito', 'Rename favorite'), value: f.name, maxLength: 40, confirm: tr('Renomear', 'Rename') }))?.trim()
     if (name) updateFavorites(favorites.map(x => (x.id === f.id ? { ...x, name } : x)))
   }
   const deleteFavorite = async (f: Favorite) => {
-    if (await ask.confirm({ title: `Tirar "${f.name}" dos favoritos?`, confirm: 'Tirar', danger: true })) updateFavorites(favorites.filter(x => x.id !== f.id))
+    if (await ask.confirm({ title: tr(`Tirar "${f.name}" dos favoritos?`, `Remove "${f.name}" from favorites?`), confirm: tr('Tirar', 'Remove'), danger: true })) updateFavorites(favorites.filter(x => x.id !== f.id))
   }
 
   /** Put the unit's new slot entry into the preset, then send back knobs that should survive the rebuild. */
@@ -372,7 +374,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   const isEmptySlot = (i: number) => (list[i]?.name ?? '') === 'New Preset'
   const guardCurrent = (targets: number[]) => {
     if (cur && cur.modified && targets.includes(cur.preset)) {
-      setErr(`O preset ${presetLabel(cur.preset)} está carregado com edição não salva: salve ou recarregue antes.`)
+      setErr(tr(`O preset ${presetLabel(cur.preset)} está carregado com edição não salva: salve ou recarregue antes.`, `Preset ${presetLabel(cur.preset)} is loaded with unsaved edits: save or reload first.`))
       return false
     }
     return true
@@ -398,24 +400,24 @@ function Editor({ dev }: { dev: HxDevice }) {
     try { setNote(await fn()) } catch (e) {
       const before = e instanceof LibraryError ? e.before : undefined
       if (before?.length && cur) downloadBackup(backupFrom(dev.label, cur.setlist, before))
-      throw new Error(`${(e as Error).message}${before?.length ? ' (o conteúdo anterior foi baixado como backup)' : ''}`)
+      throw new Error(`${(e as Error).message}${before?.length ? tr(' (o conteúdo anterior foi baixado como backup)', ' (the previous content was downloaded as a backup)') : ''}`)
     } finally { await afterLibrary(touched).catch(() => {}) }
   })
   const renameP = (i: number, name: string) => {
     if (!name || !cur || name === list[i]?.name) return
-    libraryTask('Renomeando…', [], async () => { await renamePreset(dev, cur.setlist, i, name); return `${presetLabel(i)} agora se chama "${name.slice(0, 16)}".` })
+    libraryTask(tr('Renomeando…', 'Renaming…'), [], async () => { await renamePreset(dev, cur.setlist, i, name); return tr(`${presetLabel(i)} agora se chama "${name.slice(0, 16)}".`, `${presetLabel(i)} is now called "${name.slice(0, 16)}".`) })
   }
   const copyP = (i: number) => {
     if (!cur) return
-    task('Copiando…', async () => { setClip(await copyPreset(dev, cur.setlist, i)); setNote(`"${list[i]?.name}" copiado. Cole pelo menu de outro preset.`) })
+    task(tr('Copiando…', 'Copying…'), async () => { setClip(await copyPreset(dev, cur.setlist, i)); setNote(tr(`"${list[i]?.name}" copiado. Cole pelo menu de outro preset.`, `"${list[i]?.name}" copied. Paste it from another preset's menu.`)) })
   }
   const pasteP = async (i: number) => {
     if (!cur || !clip || !guardCurrent([i])) return
-    if (!isEmptySlot(i) && !await ask.confirm({ title: `Colar em ${presetLabel(i)}?`, body: <>"{list[i]?.name}" é substituído por "{clip.name}". Antes, o app baixa um backup dele.</>, confirm: 'Colar' })) return
-    libraryTask('Colando…', [i], async () => {
+    if (!isEmptySlot(i) && !await ask.confirm({ title: tr(`Colar em ${presetLabel(i)}?`, `Paste into ${presetLabel(i)}?`), body: tr(`"${list[i]?.name}" é substituído por "${clip.name}". Antes, o app baixa um backup dele.`, `"${list[i]?.name}" is replaced by "${clip.name}". The app downloads a backup of it first.`), confirm: tr('Colar', 'Paste') })) return
+    libraryTask(tr('Colando…', 'Pasting…'), [i], async () => {
       await keepCopies([i])
       await pastePreset(dev, cur.setlist, i, clip)
-      return `"${clip.name}" colado em ${presetLabel(i)}, conferido byte a byte.`
+      return tr(`"${clip.name}" colado em ${presetLabel(i)}, conferido byte a byte.`, `"${clip.name}" pasted into ${presetLabel(i)}, verified byte for byte.`)
     })
   }
   const swapP = async (i: number) => {
@@ -423,20 +425,20 @@ function Editor({ dev }: { dev: HxDevice }) {
     const a = swapFrom
     setSwapFrom(null)
     if (a === i || !guardCurrent([a, i])) return
-    if (!await ask.confirm({ title: `Trocar ${presetLabel(a)} e ${presetLabel(i)} de lugar?`, body: <>"{list[a]?.name}" vai para {presetLabel(i)} e "{list[i]?.name}" para {presetLabel(a)}. Antes, o app baixa um backup dos dois.</>, confirm: 'Trocar' })) return
-    libraryTask('Trocando de lugar…', [a, i], async () => {
+    if (!await ask.confirm({ title: tr(`Trocar ${presetLabel(a)} e ${presetLabel(i)} de lugar?`, `Swap ${presetLabel(a)} and ${presetLabel(i)}?`), body: tr(`"${list[a]?.name}" vai para ${presetLabel(i)} e "${list[i]?.name}" para ${presetLabel(a)}. Antes, o app baixa um backup dos dois.`, `"${list[a]?.name}" goes to ${presetLabel(i)} and "${list[i]?.name}" to ${presetLabel(a)}. The app downloads a backup of both first.`), confirm: tr('Trocar', 'Swap') })) return
+    libraryTask(tr('Trocando de lugar…', 'Swapping…'), [a, i], async () => {
       await keepCopies([a, i])
       await swapPresets(dev, cur.setlist, a, i)
-      return `${presetLabel(a)} e ${presetLabel(i)} trocados de lugar, conferidos byte a byte.`
+      return tr(`${presetLabel(a)} e ${presetLabel(i)} trocados de lugar, conferidos byte a byte.`, `${presetLabel(a)} and ${presetLabel(i)} swapped, verified byte for byte.`)
     })
   }
   const clearP = async (i: number) => {
     if (!cur || !guardCurrent([i])) return
-    if (!await ask.confirm({ title: `Apagar ${presetLabel(i)} "${list[i]?.name}"?`, body: 'O lugar fica vazio. Antes, o app baixa um backup dele.', confirm: 'Apagar', danger: true })) return
-    libraryTask('Apagando…', [i], async () => {
+    if (!await ask.confirm({ title: tr(`Apagar ${presetLabel(i)} "${list[i]?.name}"?`, `Delete ${presetLabel(i)} "${list[i]?.name}"?`), body: tr('O lugar fica vazio. Antes, o app baixa um backup dele.', 'The slot becomes empty. The app downloads a backup of it first.'), confirm: tr('Apagar', 'Delete'), danger: true })) return
+    libraryTask(tr('Apagando…', 'Deleting…'), [i], async () => {
       await keepCopies([i])
       await clearPreset(dev, cur.setlist, i)
-      return `${presetLabel(i)} apagado.`
+      return tr(`${presetLabel(i)} apagado.`, `${presetLabel(i)} deleted.`)
     })
   }
 
@@ -453,31 +455,33 @@ function Editor({ dev }: { dev: HxDevice }) {
     try {
       const fw = num(get(decodePreset(await dev.getPresetBlob()).sections.get(7) ?? null, 35))
       made = fromHlx(JSON.parse(await file.text()), catalog, fw)
-    } catch (e) { setErr(`Não deu para ler ${file.name}: ${(e as Error).message}`); return }
+    } catch (e) { setErr(tr(`Não deu para ler ${file.name}: ${(e as Error).message}`, `Could not read ${file.name}: ${(e as Error).message}`)); return }
     const target = list[i]?.name ?? ''
-    if (!await ask.confirm({ title: `Importar "${made.name}" em ${presetLabel(i)}?`, body: isEmptySlot(i) ? 'O lugar está vazio.' : <>Substitui "{target}". Antes, o app baixa um backup dele.</>, confirm: 'Importar' })) return
-    libraryTask('Importando…', [i], async () => {
+    if (!await ask.confirm({ title: tr(`Importar "${made.name}" em ${presetLabel(i)}?`, `Import "${made.name}" into ${presetLabel(i)}?`), body: isEmptySlot(i) ? tr('O lugar está vazio.', 'The slot is empty.') : tr(`Substitui "${target}". Antes, o app baixa um backup dele.`, `Replaces "${target}". The app downloads a backup of it first.`), confirm: tr('Importar', 'Import') })) return
+    libraryTask(tr('Importando…', 'Importing…'), [i], async () => {
       await keepCopies([i])
       await pastePreset(dev, cur.setlist, i, { doc: made.doc, name: made.name, from: -1 })
-      return `"${made.name}" importado em ${presetLabel(i)}, conferido byte a byte.${made.notes.length ? ` Ficou de fora: ${made.notes.join('; ')}.` : ''}`
+      return tr(`"${made.name}" importado em ${presetLabel(i)}, conferido byte a byte.${made.notes.length ? ` Ficou de fora: ${made.notes.join('; ')}.` : ''}`,
+        `"${made.name}" imported into ${presetLabel(i)}, verified byte for byte.${made.notes.length ? ` Left out: ${made.notes.join('; ')}.` : ''}`)
     })
   }
 
   // .hlx export: from the unit's memory (a preset in the list) or from what is loaded, edits included.
   const exportHlx = (from: 'slot' | 'loaded', i?: number) => {
-    if (!cur || !catalog) { setErr('Para exportar .hlx o app precisa dos nomes do HX Edit: carregue o catálogo antes.'); return }
-    task('Exportando…', async () => {
+    if (!cur || !catalog) { setErr(tr('Para exportar .hlx o app precisa dos nomes do HX Edit: carregue o catálogo antes.', 'To export .hlx the app needs the names from HX Edit: load the catalog first.')); return }
+    task(tr('Exportando…', 'Exporting…'), async () => {
       const slot = from === 'slot' ? i! : cur.preset
       const doc = from === 'slot' ? await readSlotOrNull(dev, cur.setlist, slot) : await dev.getPresetBlob()
-      if (!doc) throw new Error(`${presetLabel(slot)} está vazio: não há o que exportar.`)
+      if (!doc) throw new Error(tr(`${presetLabel(slot)} está vazio: não há o que exportar.`, `${presetLabel(slot)} is empty: nothing to export.`))
       const name = (list[slot]?.name ?? cur.name).trim()
       const out = toHlx(decodePreset(doc), catalog, name, dev.label.includes('XL') ? HX_STOMP_XL_DEVICE : HX_STOMP_DEVICE)
       downloadHlx(out.doc, name)
-      setNote(`"${name}" exportado como .hlx${from === 'loaded' && cur.modified ? ', com a edição não salva' : ''}.${out.skipped.length ? ` Ficou de fora: ${out.skipped.join('; ')}.` : ''}`)
+      setNote(tr(`"${name}" exportado como .hlx${from === 'loaded' && cur.modified ? ', com a edição não salva' : ''}.${out.skipped.length ? ` Ficou de fora: ${out.skipped.join('; ')}.` : ''}`,
+        `"${name}" exported as .hlx${from === 'loaded' && cur.modified ? ', with the unsaved edits' : ''}.${out.skipped.length ? ` Left out: ${out.skipped.join('; ')}.` : ''}`))
     })
   }
 
-  const select = (i: number) => task('Trocando de preset…', async () => {
+  const select = (i: number) => task(tr('Trocando de preset…', 'Changing preset…'), async () => {
     if (!cur) return
     clearTimeout(pushTimer.current)                     // the unit drops unsaved edits on a preset change anyway
     flush.current = async () => {}
@@ -487,7 +491,7 @@ function Editor({ dev }: { dev: HxDevice }) {
     await reload()
   })
 
-  const move = (from: number, to: number) => task('Movendo bloco…', async () => {
+  const move = (from: number, to: number) => task(tr('Movendo bloco…', 'Moving block…'), async () => {
     // only a real block into an empty place: a move from an empty slot or onto a block was seen to
     // leave the unit's live state broken until a power cycle
     const src = blocks.find(b => b.index === from), dst = blocks.find(b => b.index === to)
@@ -528,9 +532,10 @@ function Editor({ dev }: { dev: HxDevice }) {
     setNote(null)
     task('Backup…', async () => {
       await flush.current()
-      const b = await makeBackup(dev, cur.setlist, list, (done, total) => setBusy(`Backup: ${done} de ${total} presets…`))
+      const b = await makeBackup(dev, cur.setlist, list, (done, total) => setBusy(tr(`Backup: ${done} de ${total} presets…`, `Backup: ${done} of ${total} presets…`)))
       const file = downloadBackup(b)
-      setNote(`Backup salvo: ${file} (${b.presets.length} presets${b.failed.length ? `, ${b.failed.length} falharam` : ''}, ${b.irs.length} IRs listados).`)
+      setNote(tr(`Backup salvo: ${file} (${b.presets.length} presets${b.failed.length ? `, ${b.failed.length} falharam` : ''}, ${b.irs.length} IRs listados).`,
+        `Backup saved: ${file} (${b.presets.length} presets${b.failed.length ? `, ${b.failed.length} failed` : ''}, ${b.irs.length} IRs listed).`))
     })
   }
 
@@ -546,22 +551,23 @@ function Editor({ dev }: { dev: HxDevice }) {
   const doRestore = (b: Backup, indexes: number[], safety: boolean) => {
     setRestoring(null)
     setNote(null)
-    task('Restaurando…', async () => {
+    task(tr('Restaurando…', 'Restoring…'), async () => {
       await flush.current()
       if (safety && cur) {
-        const now = await makeBackup(dev, cur.setlist, list, (d, t) => setBusy(`Backup de segurança: ${d} de ${t}…`))
+        const now = await makeBackup(dev, cur.setlist, list, (d, t) => setBusy(tr(`Backup de segurança: ${d} de ${t}…`, `Safety backup: ${d} of ${t}…`)))
         downloadBackup(now)
       }
       quietUntil.current = Date.now() + 60000
-      const res = await restore(dev, b, indexes, (d, t) => setBusy(`Restaurando: ${d} de ${t}…`))
+      const res = await restore(dev, b, indexes, (d, t) => setBusy(tr(`Restaurando: ${d} de ${t}…`, `Restoring: ${d} of ${t}…`)))
       quietUntil.current = 0
       setList(await dev.presetList(b.setlist))
       const bad = res.filter(r => !r.ok)
       setNote(bad.length
-        ? `Restaurados ${res.length - bad.length} de ${res.length}. Com problema: ${bad.map(r => `${presetLabel(r.index)} (${r.error})`).join('; ')}.`
+        ? tr(`Restaurados ${res.length - bad.length} de ${res.length}. Com problema: ${bad.map(r => `${presetLabel(r.index)} (${r.error})`).join('; ')}.`,
+          `Restored ${res.length - bad.length} of ${res.length}. Failed: ${bad.map(r => `${presetLabel(r.index)} (${r.error})`).join('; ')}.`)
         : res.length === 1
-          ? `Restaurado 1 preset (${presetLabel(res[0].index)}), conferido byte a byte.`
-          : `Restaurados ${res.length} presets, todos conferidos byte a byte.`)
+          ? tr(`Restaurado 1 preset (${presetLabel(res[0].index)}), conferido byte a byte.`, `Restored 1 preset (${presetLabel(res[0].index)}), verified byte for byte.`)
+          : tr(`Restaurados ${res.length} presets, todos conferidos byte a byte.`, `Restored ${res.length} presets, all verified byte for byte.`))
     })
   }
 
@@ -578,50 +584,58 @@ function Editor({ dev }: { dev: HxDevice }) {
         const { samples, info: n } = convertNam(await f.text())
         prepared = { samples, resampled: false, truncated: false }
         info = <>
-          Captura NAM A2 Lite{n.gear ? <>: <b>{n.gear}</b></> : null}{n.modeledBy ? `, por ${n.modeledBy}` : ''}.<br />
-          {n.inputDbu !== null ? `Calibrada a ${n.inputDbu.toFixed(1)} dBu: o HXtra corrige a entrada em ${n.trimDb! >= 0 ? '+' : ''}${n.trimDb!.toFixed(1)} dB.` : 'Sem calibração de entrada: o HXtra não corrige a entrada.'}<br />
-          {n.loudness !== null ? `Loudness ${n.loudness.toFixed(1)} dB, levada a -18 dB.` : 'Sem loudness: toca no volume em que sai.'}
+          {tr('Captura NAM A2 Lite', 'NAM A2 Lite capture')}{n.gear ? <>: <b>{n.gear}</b></> : null}{n.modeledBy ? tr(`, por ${n.modeledBy}`, `, by ${n.modeledBy}`) : ''}.<br />
+          {n.inputDbu !== null
+            ? tr(`Calibrada a ${n.inputDbu.toFixed(1)} dBu: o HXtra corrige a entrada em ${n.trimDb! >= 0 ? '+' : ''}${n.trimDb!.toFixed(1)} dB.`,
+              `Calibrated at ${n.inputDbu.toFixed(1)} dBu: HXtra corrects the input by ${n.trimDb! >= 0 ? '+' : ''}${n.trimDb!.toFixed(1)} dB.`)
+            : tr('Sem calibração de entrada: o HXtra não corrige a entrada.', 'No input calibration: HXtra does not correct the input.')}<br />
+          {n.loudness !== null
+            ? tr(`Loudness ${n.loudness.toFixed(1)} dB, levada a -18 dB.`, `Loudness ${n.loudness.toFixed(1)} dB, brought to -18 dB.`)
+            : tr('Sem loudness: toca no volume em que sai.', 'No loudness: plays at the level it comes out.')}
         </>
       } else {
       const w = parseWav(await f.arrayBuffer())
       const cap = parseCapture(w.first)
-      if (cap && w.rate !== IR_RATE) throw new Error('é uma captura NAM, e não pode ser convertida de taxa: gere o .wav a 48 kHz')
+      if (cap && w.rate !== IR_RATE) throw new Error(tr('é uma captura NAM, e não pode ser convertida de taxa: gere o .wav a 48 kHz', 'is a NAM capture and cannot be resampled: make the .wav at 48 kHz'))
       prepared = prepareIR(w)
-      if (cap && (prepared.truncated || prepared.resampled)) throw new Error('é uma captura NAM, mas não cabe em 2048 amostras a 48 kHz')
+      if (cap && (prepared.truncated || prepared.resampled)) throw new Error(tr('é uma captura NAM, mas não cabe em 2048 amostras a 48 kHz', 'is a NAM capture, but does not fit in 2048 samples at 48 kHz'))
       info = cap
-        ? `Captura NAM para o HXtra${cap.inputDbu !== undefined ? `, calibrada a ${cap.inputDbu.toFixed(1)} dBu` : ', sem calibração de entrada'}${cap.loudness !== undefined ? `, loudness ${cap.loudness.toFixed(1)} dB` : ''}`
-        : `${w.rate / 1000} kHz, ${w.channels === 1 ? 'mono' : `${w.channels} canais (vai o primeiro)`}, ${w.frames} amostras`
+        ? tr(`Captura NAM para o HXtra${cap.inputDbu !== undefined ? `, calibrada a ${cap.inputDbu.toFixed(1)} dBu` : ', sem calibração de entrada'}${cap.loudness !== undefined ? `, loudness ${cap.loudness.toFixed(1)} dB` : ''}`,
+          `NAM capture for HXtra${cap.inputDbu !== undefined ? `, calibrated at ${cap.inputDbu.toFixed(1)} dBu` : ', no input calibration'}${cap.loudness !== undefined ? `, loudness ${cap.loudness.toFixed(1)} dB` : ''}`)
+        : tr(`${w.rate / 1000} kHz, ${w.channels === 1 ? 'mono' : `${w.channels} canais (vai o primeiro)`}, ${w.frames} amostras`,
+          `${w.rate / 1000} kHz, ${w.channels === 1 ? 'mono' : `${w.channels} channels (the first one is used)`}, ${w.frames} samples`)
       }
     } catch (e) { setErr(`${f.name}: ${(e as Error).message}`); return }
     const used = new Set((irs ?? []).map(i => i.slot))
     const slot = Array.from({ length: 128 }, (_, k) => k).find(k => !used.has(k))
-    if (slot === undefined) { setErr('Os 128 slots de IR estão ocupados. Apague um antes.'); return }
+    if (slot === undefined) { setErr(tr('Os 128 slots de IR estão ocupados. Apague um antes.', 'All 128 IR slots are in use. Delete one first.')); return }
     // the unit lists each slot's MD5: the same samples already in a slot need no second copy
     const sum = samplesMd5(prepared.samples)
     const twin = (irs ?? []).find(i => i.md5 === sum)
     if (twin && !await ask.confirm({
-      title: `Isso já está no slot ${twin.slot + 1}`,
-      body: <>O slot {twin.slot + 1} ("{twin.name}") tem exatamente as mesmas amostras. Enviar outra cópia para o slot {slot + 1} mesmo assim?</>,
-      confirm: 'Enviar outra cópia',
+      title: tr(`Isso já está no slot ${twin.slot + 1}`, `This is already in slot ${twin.slot + 1}`),
+      body: tr(`O slot ${twin.slot + 1} ("${twin.name}") tem exatamente as mesmas amostras. Enviar outra cópia para o slot ${slot + 1} mesmo assim?`,
+        `Slot ${twin.slot + 1} ("${twin.name}") has exactly the same samples. Send another copy to slot ${slot + 1} anyway?`),
+      confirm: tr('Enviar outra cópia', 'Send another copy'),
     })) return
     const name = f.name.replace(/\.(wav|nam)$/i, '').slice(0, 31)
-    const extra = [prepared.resampled && `convertido para ${IR_RATE / 1000} kHz`, prepared.truncated && 'cortado em 2048 amostras (43 ms)'].filter(Boolean).join(', ')
-    if (!await ask.confirm({ title: `Enviar "${name}" para o slot ${slot + 1}?`, body: <>{info}{extra ? <><br />{extra}</> : null}</>, confirm: 'Enviar' })) return
-    task(`Enviando IR para o slot ${slot + 1}…`, async () => {
+    const extra = [prepared.resampled && tr(`convertido para ${IR_RATE / 1000} kHz`, `converted to ${IR_RATE / 1000} kHz`), prepared.truncated && tr('cortado em 2048 amostras (43 ms)', 'trimmed to 2048 samples (43 ms)')].filter(Boolean).join(', ')
+    if (!await ask.confirm({ title: tr(`Enviar "${name}" para o slot ${slot + 1}?`, `Send "${name}" to slot ${slot + 1}?`), body: <>{info}{extra ? <><br />{extra}</> : null}</>, confirm: tr('Enviar', 'Send') })) return
+    task(tr(`Enviando IR para o slot ${slot + 1}…`, `Sending IR to slot ${slot + 1}…`), async () => {
       await flush.current()
       await dev.uploadIR(slot, name, prepared.samples)
-      setNote(`IR "${name}" gravado no slot ${slot + 1}${extra ? ` (${extra})` : ''}.`)
+      setNote(tr(`IR "${name}" gravado no slot ${slot + 1}${extra ? ` (${extra})` : ''}.`, `IR "${name}" written to slot ${slot + 1}${extra ? ` (${extra})` : ''}.`))
       loadIrs()
     })
   }
   const renameIR = async (ir: IrInfo) => {
-    const name = (await ask.prompt({ title: `Renomear o IR ${ir.slot + 1}`, value: ir.name, maxLength: 31, confirm: 'Renomear' }))?.trim()
+    const name = (await ask.prompt({ title: tr(`Renomear o IR ${ir.slot + 1}`, `Rename IR ${ir.slot + 1}`), value: ir.name, maxLength: 31, confirm: tr('Renomear', 'Rename') }))?.trim()
     if (!name || name === ir.name) return
-    task('Renomeando IR…', async () => { await dev.renameIR(ir.slot, name); loadIrs() })
+    task(tr('Renomeando IR…', 'Renaming IR…'), async () => { await dev.renameIR(ir.slot, name); loadIrs() })
   }
   const deleteIR = async (ir: IrInfo) => {
-    if (!await ask.confirm({ title: `Apagar o IR ${ir.slot + 1} "${ir.name}"?`, body: 'Presets que usam esse slot ficam sem IR. Não dá para desfazer pelo app.', confirm: 'Apagar', danger: true })) return
-    task('Apagando IR…', async () => { await dev.clearIR(ir.slot); setNote(`IR ${ir.slot + 1} apagado.`); loadIrs() })
+    if (!await ask.confirm({ title: tr(`Apagar o IR ${ir.slot + 1} "${ir.name}"?`, `Delete IR ${ir.slot + 1} "${ir.name}"?`), body: tr('Presets que usam esse slot ficam sem IR. Não dá para desfazer pelo app.', 'Presets that use this slot are left without an IR. This cannot be undone from the app.'), confirm: tr('Apagar', 'Delete'), danger: true })) return
+    task(tr('Apagando IR…', 'Deleting IR…'), async () => { await dev.clearIR(ir.slot); setNote(tr(`IR ${ir.slot + 1} apagado.`, `IR ${ir.slot + 1} deleted.`)); loadIrs() })
   }
 
   // Footswitches of the edit buffer (FS1..FS5), read again after every change to them or to the preset.
@@ -665,13 +679,13 @@ function Editor({ dev }: { dev: HxDevice }) {
   })
   const ctlHandlers = (block: number, sub: 0 | 1, values: MP[]): CtlHandlers => ({
     of: k => ctlOf(block, sub, k),
-    assign: (k, source) => ctlTask('Controlador…', () => dev.assignController(block, sub, k, source)),
-    range: (k, end, v) => ctlTask('Faixa do controlador…', () => dev.setControllerRange(block, sub, k, end, typedParam(values[k], v))),
-    cc: (k, n) => ctlTask('CC do controlador…', () => dev.setControllerCC(block, sub, k, n)),
+    assign: (k, source) => ctlTask(tr('Controlador…', 'Controller…'), () => dev.assignController(block, sub, k, source)),
+    range: (k, end, v) => ctlTask(tr('Faixa do controlador…', 'Controller range…'), () => dev.setControllerRange(block, sub, k, end, typedParam(values[k], v))),
+    cc: (k, n) => ctlTask(tr('CC do controlador…', 'Controller CC…'), () => dev.setControllerCC(block, sub, k, n)),
   })
 
   const [saving, setSaving] = useState(false)
-  const save = (name: string) => task('Salvando na pedaleira…', async () => {
+  const save = (name: string) => task(tr('Salvando na pedaleira…', 'Saving to the unit…'), async () => {
     if (!cur) return
     await flush.current()
     quietUntil.current = Date.now() + 4000
@@ -704,7 +718,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   // The unit reports the snapshot within the live bank (0..2); our last choice says which bank.
   const litSnap = cur ? (snapIdx !== null && snapIdx % 3 === cur.snapshot ? snapIdx : cur.snapshot) : null
 
-  const reloadAll = () => task('Recarregando…', async () => { await reload(); if (cur) setList(await dev.presetList(cur.setlist)); loadIrs() })
+  const reloadAll = () => task(tr('Recarregando…', 'Reloading…'), async () => { await reload(); if (cur) setList(await dev.presetList(cur.setlist)); loadIrs() })
   const [tab, setTab] = useState<'block' | 'snapshots' | 'footswitches'>('block')
   const [junctionSel, setJunctionSel] = useState<'split' | 'join' | null>(null)
   useEffect(() => { if (sel !== null) { setTab('block'); setJunctionSel(null) } }, [sel])
@@ -713,36 +727,40 @@ function Editor({ dev }: { dev: HxDevice }) {
   const catalogInput = useRef<HTMLInputElement>(null)
   const loadCatalog = async (files: FileList | null) => {
     if (!files?.length) return
-    try { const c = await catalogFromFiles(files); setCatalog(c); saveCatalog(c); setNote(`Catálogo carregado: ${Object.keys(c.models).length} modelos.`) } catch (e) { setErr((e as Error).message) }
+    try { const c = await catalogFromFiles(files); setCatalog(c); saveCatalog(c); setNote(tr(`Catálogo carregado: ${Object.keys(c.models).length} modelos.`, `Catalog loaded: ${Object.keys(c.models).length} models.`)) } catch (e) { setErr((e as Error).message) }
   }
 
   const barMenu = (): MenuItem[] => [
-    { label: 'Recarregar da pedaleira', icon: 'refresh', onSelect: reloadAll },
-    { label: 'Exportar .hlx', icon: 'download', hint: cur?.modified ? 'com a edição' : undefined, onSelect: () => exportHlx('loaded'), disabled: !catalog },
+    { label: tr('Recarregar da pedaleira', 'Reload from the unit'), icon: 'refresh', onSelect: reloadAll },
+    { label: tr('Exportar .hlx', 'Export .hlx'), icon: 'download', hint: cur?.modified ? tr('com a edição', 'with edits') : undefined, onSelect: () => exportHlx('loaded'), disabled: !catalog },
     { sep: true },
     { header: 'Setlist' },
-    { label: 'Fazer backup', icon: 'archive', onSelect: backup, disabled: !list.length },
-    { label: 'Restaurar backup…', icon: 'restore', onSelect: () => restoreInput.current?.click() },
+    { label: tr('Fazer backup', 'Back up'), icon: 'archive', onSelect: backup, disabled: !list.length },
+    { label: tr('Restaurar backup…', 'Restore backup…'), icon: 'restore', onSelect: () => restoreInput.current?.click() },
     { sep: true },
-    { header: 'Pedaleira' },
+    { header: tr('Pedaleira', 'Unit') },
     { label: 'Global Settings', icon: 'sliders', onSelect: () => setGlobalsOpen(true) },
     ...(hxtra ? [{
-      label: realNames ? 'Voltar aos nomes da Line 6' : 'Nomes reais dos modelos', icon: 'pencil' as const, hint: 'HXtra',
+      label: realNames ? tr('Voltar aos nomes da Line 6', 'Back to Line 6 names') : tr('Nomes reais dos modelos', 'Real model names'), icon: 'pencil' as const, hint: 'HXtra',
       onSelect: () => { localStorage.setItem('stompdesk.realNames', realNames ? '0' : '1'); setRealNames(!realNames) },
     }] : []),
-    ...(demo ? [] : [{ label: 'Testes na pedaleira', icon: 'tool' as const, onSelect: () => setTestsOpen(true), disabled: !!cur?.modified, hint: cur?.modified ? 'salve antes' : undefined }]),
+    ...(demo ? [] : [{ label: tr('Testes na pedaleira', 'Hardware tests'), icon: 'tool' as const, onSelect: () => setTestsOpen(true), disabled: !!cur?.modified, hint: cur?.modified ? tr('salve antes', 'save first') : undefined }]),
     { sep: true },
     rawCatalog
-      ? { label: 'Esquecer o catálogo do HX Edit', icon: 'folder', hint: `${Object.keys(rawCatalog.models).length} modelos`, onSelect: () => { clearCatalog(); setCatalog(null) } }
-      : { label: 'Carregar catálogo do HX Edit…', icon: 'folder', onSelect: () => catalogInput.current?.click() },
+      ? { label: tr('Esquecer o catálogo do HX Edit', 'Forget the HX Edit catalog'), icon: 'folder', hint: tr(`${Object.keys(rawCatalog.models).length} modelos`, `${Object.keys(rawCatalog.models).length} models`), onSelect: () => { clearCatalog(); setCatalog(null) } }
+      : { label: tr('Carregar catálogo do HX Edit…', 'Load HX Edit catalog…'), icon: 'folder', onSelect: () => catalogInput.current?.click() },
+    { sep: true },
+    getLang() === 'pt'
+      ? { label: 'English', icon: 'swap', onSelect: () => setLang('en') }
+      : { label: 'Português', icon: 'swap', onSelect: () => setLang('pt') },
   ]
 
   const blockMenu = (b: Block): MenuItem[] => [
-    { label: b.enabled ? 'Desligar' : 'Ligar', icon: 'power', hint: 'duplo clique', onSelect: () => toggleBlock(b) },
-    { label: 'Trocar modelo…', icon: 'swap', onSelect: () => setPicking({ index: b.index, current: b.modelId, cab: b.paired ? b.cabId : undefined }), disabled: !catalog },
-    { label: 'Salvar nos favoritos…', icon: 'star', onSelect: () => saveFavorite(b) },
+    { label: b.enabled ? tr('Desligar', 'Turn off') : tr('Ligar', 'Turn on'), icon: 'power', hint: tr('duplo clique', 'double-click'), onSelect: () => toggleBlock(b) },
+    { label: tr('Trocar modelo…', 'Change model…'), icon: 'swap', onSelect: () => setPicking({ index: b.index, current: b.modelId, cab: b.paired ? b.cabId : undefined }), disabled: !catalog },
+    { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: () => saveFavorite(b) },
     { sep: true },
-    { label: 'Remover bloco', icon: 'trash', danger: true, onSelect: () => { edit(p => clearSlot(p, b.index)); if (sel === b.index) setSel(null) } },
+    { label: tr('Remover bloco', 'Remove block'), icon: 'trash', danger: true, onSelect: () => { edit(p => clearSlot(p, b.index)); if (sel === b.index) setSel(null) } },
   ]
 
   const snaps = six ? [0, 1, 2, 3, 4, 5] : [0, 1, 2]
@@ -763,24 +781,24 @@ function Editor({ dev }: { dev: HxDevice }) {
           <div className="preset-title">
             <span className="slot-badge">{cur ? presetLabel(cur.preset) : '...'}</span>
             <h1>{cur?.name || ' '}</h1>
-            {cur?.modified && <span className="dirty" title="O edit buffer tem mudanças que não estão salvas na memória">Editado</span>}
+            {cur?.modified && <span className="dirty" title={tr('O edit buffer tem mudanças que não estão salvas na memória', 'The edit buffer has changes that are not saved to memory')}>{tr('Editado', 'Edited')}</span>}
           </div>
           <div className="snap-switch" role="group" aria-label="Snapshots">
             <span className="snap-label">Snapshot</span>
             <div className="segmented">
               {snaps.map(i => (
                 <button key={i} className={(litSnap === i ? 'on' : '') + (i === 3 ? ' gap' : '')} onClick={() => snapshot(i)}
-                  title={`Snapshot ${i + 1}${i > 2 ? ' (HXtra, por MIDI)' : ''}`}>{i + 1}</button>
+                  title={`Snapshot ${i + 1}${i > 2 ? tr(' (HXtra, por MIDI)', ' (HXtra, via MIDI)') : ''}`}>{i + 1}</button>
               ))}
             </div>
             {!demo && !midi && (
-              <button className="btn ghost small midi-btn" onClick={connectMidi} title="Snapshots 4 a 6 do HXtra, pelo MIDI CC 69"><Icon name="midi" size={14} />4 a 6</button>
+              <button className="btn ghost small midi-btn" onClick={connectMidi} title={tr('Snapshots 4 a 6 do HXtra, pelo MIDI CC 69', 'HXtra snapshots 4 to 6, via MIDI CC 69')}><Icon name="midi" size={14} />{tr('4 a 6', '4 to 6')}</button>
             )}
             {midi && (
-              <label className="mini-select" title={`Porta ${midi.port}. Use o canal MIDI da pedaleira (Global Settings, MIDI/Tempo).`}>
+              <label className="mini-select" title={tr(`Porta ${midi.port}. Use o canal MIDI da pedaleira (Global Settings, MIDI/Tempo).`, `Port ${midi.port}. Use the unit's MIDI channel (Global Settings, MIDI/Tempo).`)}>
                 <Icon name="midi" />
                 <select value={midi.channel} onChange={e => { midi.setChannel(Number(e.target.value)); setMidi(midi); setSnapIdx(null) }}>
-                  {Array.from({ length: 16 }, (_, k) => <option key={k} value={k + 1}>Canal {k + 1}</option>)}
+                  {Array.from({ length: 16 }, (_, k) => <option key={k} value={k + 1}>{tr('Canal', 'Channel')} {k + 1}</option>)}
                 </select>
               </label>
             )}
@@ -788,16 +806,16 @@ function Editor({ dev }: { dev: HxDevice }) {
           </div>
           <div className="bar-right">
             {busy && <span className="busy"><span className="spinner" />{busy}</span>}
-            <button className="btn primary" disabled={!cur || !!busy} onClick={() => setSaving(true)}><Icon name="save" />Salvar</button>
-            <MenuButton owner="preset-bar" title="Mais ações" items={barMenu} />
+            <button className="btn primary" disabled={!cur || !!busy} onClick={() => setSaving(true)}><Icon name="save" />{tr('Salvar', 'Save')}</button>
+            <MenuButton owner="preset-bar" title={tr('Mais ações', 'More actions')} items={barMenu} />
           </div>
         </header>
 
         {!catalog && (
           <div className="notice">
             <Icon name="info" />
-            <span>Sem o catálogo do HX Edit, os blocos aparecem só com número e não dá para trocar modelo nem usar .hlx.</span>
-            <button className="btn small" onClick={() => catalogInput.current?.click()}>Carregar do HX Edit…</button>
+            <span>{tr('Sem o catálogo do HX Edit, os blocos aparecem só com número e não dá para trocar modelo nem usar .hlx.', 'Without the HX Edit catalog, blocks show only as numbers and you cannot change models or use .hlx.')}</span>
+            <button className="btn small" onClick={() => catalogInput.current?.click()}>{tr('Carregar do HX Edit…', 'Load from HX Edit…')}</button>
           </div>
         )}
 
@@ -811,7 +829,7 @@ function Editor({ dev }: { dev: HxDevice }) {
 
         <div className="panel">
           <div className="panel-tabs" role="tablist">
-            {([['block', junctionSel === 'split' ? 'Split' : junctionSel === 'join' ? 'Join' : selected && !selected.empty ? labels.label(selected.modelId) : 'Bloco'], ['snapshots', 'Snapshots'], ['footswitches', 'Footswitches']] as const).map(([k, t]) => (
+            {([['block', junctionSel === 'split' ? 'Split' : junctionSel === 'join' ? 'Join' : selected && !selected.empty ? labels.label(selected.modelId) : tr('Bloco', 'Block')], ['snapshots', 'Snapshots'], ['footswitches', 'Footswitches']] as const).map(([k, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
             ))}
           </div>
@@ -840,7 +858,7 @@ function Editor({ dev }: { dev: HxDevice }) {
                 onSwapCab={catalog && selected.paired ? () => setPicking({ index: selected.index, current: selected.cabId, mode: 'cab', amp: selected.modelId }) : undefined}
                 footswitch={bypassFs(selected.index)}
                 onFootswitch={target => setBlockFs(selected.index, target)}
-                onRemoveCab={selected.paired ? () => task('Removendo o cab…', async () => {
+                onRemoveCab={selected.paired ? () => task(tr('Removendo o cab…', 'Removing the cab…'), async () => {
                   await flush.current()
                   quietUntil.current = Date.now() + 3000
                   const entry = await dev.setModel(selected.index, selected.modelId!, catDefaults(catalog?.models[selected.modelId!]))
@@ -856,26 +874,26 @@ function Editor({ dev }: { dev: HxDevice }) {
             ) : (
               <div className="empty-state">
                 <Icon name="cable" size={22} />
-                <p>Selecione um bloco na cadeia para ver os parâmetros.</p>
-                <p className="muted small">Clique numa posição vazia para adicionar um bloco. Arraste para mudar de lugar; botão direito abre as opções.</p>
+                <p>{tr('Selecione um bloco na cadeia para ver os parâmetros.', 'Select a block in the chain to see its parameters.')}</p>
+                <p className="muted small">{tr('Clique numa posição vazia para adicionar um bloco. Arraste para mudar de lugar; botão direito abre as opções.', 'Click an empty position to add a block. Drag to move it; right-click opens the options.')}</p>
               </div>
             ))}
             {tab === 'snapshots' && preset && (
               <Snapshots preset={preset} current={cur?.snapshot ?? 0} busy={!!busy}
                 model={id => (id !== undefined ? catalog?.models[id] : undefined)} label={labels.label}
                 onRecall={i => snapshot(i)}
-                onRename={(i, n) => snapTask('Nome do snapshot…', () => dev.renameSnapshot(i, n))}
-                onLed={(i, c) => snapTask('LED do snapshot…', () => dev.setSnapshotLed(i, c))}
-                onCopy={() => task('Copiando snapshot…', () => dev.copySnapshot())}
-                onPaste={() => snapTask('Colando snapshot…', () => dev.pasteSnapshot())} />
+                onRename={(i, n) => snapTask(tr('Nome do snapshot…', 'Snapshot name…'), () => dev.renameSnapshot(i, n))}
+                onLed={(i, c) => snapTask(tr('LED do snapshot…', 'Snapshot LED…'), () => dev.setSnapshotLed(i, c))}
+                onCopy={() => task(tr('Copiando snapshot…', 'Copying snapshot…'), () => dev.copySnapshot())}
+                onPaste={() => snapTask(tr('Colando snapshot…', 'Pasting snapshot…'), () => dev.pasteSnapshot())} />
             )}
             {tab === 'footswitches' && (fs.length > 0 ? (
               <Footswitches list={fs} busy={!!busy} blockName={i => labels.label(blocks.find(b => b.index === i)?.modelId)}
-                onName={(f, n) => fsTask('Nome do footswitch…', () => dev.setFootswitchName(f, n))}
-                onColor={(f, c) => fsTask('Cor do LED…', () => dev.setFootswitchColor(f, c))}
+                onName={(f, n) => fsTask(tr('Nome do footswitch…', 'Footswitch name…'), () => dev.setFootswitchName(f, n))}
+                onColor={(f, c) => fsTask(tr('Cor do LED…', 'LED color…'), () => dev.setFootswitchColor(f, c))}
                 onMomentary={(f, on) => fsTask('Footswitch…', () => dev.setFootswitchMomentary(f, on))}
                 onUnassign={(f, b) => fsTask('Footswitch…', () => dev.unassignBypass(b, f))} />
-            ) : <div className="empty-state"><p className="muted">Lendo os footswitches…</p></div>)}
+            ) : <div className="empty-state"><p className="muted">{tr('Lendo os footswitches…', 'Reading the footswitches…')}</p></div>)}
           </div>
         </div>
       </section>
@@ -901,7 +919,7 @@ function Editor({ dev }: { dev: HxDevice }) {
       )}
       {picking && catalog && (
         <ModelPicker catalog={catalog} current={picking.current} only={picking.mode === 'cab' ? 'Cab' : undefined}
-          title={picking.mode === 'cab' ? 'Trocar cab' : picking.current === undefined ? 'Adicionar bloco' : 'Trocar modelo'}
+          title={picking.mode === 'cab' ? tr('Trocar cab', 'Change cab') : picking.current === undefined ? tr('Adicionar bloco', 'Add block') : tr('Trocar modelo', 'Change model')}
           onPick={pickModel} onClose={() => setPicking(null)}
           favorites={picking.mode === 'cab' ? undefined : favorites}
           onPickFavorite={pickFavorite} onRenameFavorite={renameFavorite} onDeleteFavorite={deleteFavorite}
@@ -923,15 +941,15 @@ function SaveDialog({ current, slot, onSave, onCancel }: {
     <div className="scrim" onMouseDown={onCancel}>
       <form className="dialog" onMouseDown={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); if (name.trim()) onSave(name.trim()) }}
         onKeyDown={e => { if (e.key === 'Escape') onCancel() }}>
-        <h3>Salvar em {slot}</h3>
-        <div className="dialog-body">Grava o que está tocando agora na memória da pedaleira, por cima do preset {slot}. Não dá para desfazer pelo app.</div>
+        <h3>{tr(`Salvar em ${slot}`, `Save to ${slot}`)}</h3>
+        <div className="dialog-body">{tr(`Grava o que está tocando agora na memória da pedaleira, por cima do preset ${slot}. Não dá para desfazer pelo app.`, `Writes what is playing now to the unit's memory, over preset ${slot}. This cannot be undone from the app.`)}</div>
         <label className="field">
-          <span>Nome</span>
+          <span>{tr('Nome', 'Name')}</span>
           <input className="text-input" autoFocus maxLength={16} value={name} onFocus={e => e.target.select()} onChange={e => setName(e.target.value)} />
         </label>
         <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>Salvar</button>
+          <button type="button" className="btn" onClick={onCancel}>{tr('Cancelar', 'Cancel')}</button>
+          <button type="submit" className="btn primary" disabled={!name.trim()}>{tr('Salvar', 'Save')}</button>
         </div>
       </form>
     </div>
@@ -957,12 +975,12 @@ function Inspector({ block, label, color, defs, symbol, group, onRename, onParam
 }) {
   const [name, setName] = useState(label)
   const menu = (): MenuItem[] => [
-    ...(onSwap ? [{ label: 'Trocar modelo…', icon: 'swap' as const, onSelect: onSwap }] : []),
-    { label: 'Salvar nos favoritos…', icon: 'star', onSelect: onFavorite },
-    ...(onSwapCab ? [{ sep: true } as const, { label: 'Trocar cab…', icon: 'swap' as const, onSelect: onSwapCab }] : []),
-    ...(onRemoveCab ? [{ label: 'Tirar o cab', icon: 'x' as const, onSelect: onRemoveCab }] : []),
+    ...(onSwap ? [{ label: tr('Trocar modelo…', 'Change model…'), icon: 'swap' as const, onSelect: onSwap }] : []),
+    { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: onFavorite },
+    ...(onSwapCab ? [{ sep: true } as const, { label: tr('Trocar cab…', 'Change cab…'), icon: 'swap' as const, onSelect: onSwapCab }] : []),
+    ...(onRemoveCab ? [{ label: tr('Tirar o cab', 'Remove the cab'), icon: 'x' as const, onSelect: onRemoveCab }] : []),
     { sep: true },
-    { label: 'Remover bloco', icon: 'trash', danger: true, onSelect: onRemove },
+    { label: tr('Remover bloco', 'Remove block'), icon: 'trash', danger: true, onSelect: onRemove },
   ]
   const where = `${block.path === 0 ? 'A' : 'B'}${block.slot + 1}`
   return (
@@ -972,25 +990,25 @@ function Inspector({ block, label, color, defs, symbol, group, onRename, onParam
         <input className="rename" value={name} onChange={e => setName(e.target.value)}
           onBlur={() => { if (name !== label) onRename(name) }}
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-          title="Clique para dar outro nome a este modelo (fica neste navegador)" />
-        <span className="insp-meta" title={`${symbol ?? ''} (modelo ${block.modelId}, tipo ${block.kind})`}>{group ?? 'Bloco'} · {where}</span>
+          title={tr('Clique para dar outro nome a este modelo (fica neste navegador)', 'Click to give this model another name (kept in this browser)')} />
+        <span className="insp-meta" title={tr(`${symbol ?? ''} (modelo ${block.modelId}, tipo ${block.kind})`, `${symbol ?? ''} (model ${block.modelId}, type ${block.kind})`)}>{group ?? tr('Bloco', 'Block')} · {where}</span>
         <div className="spacer" />
-        <label className="mini-select" title="Footswitch que liga e desliga este bloco">
+        <label className="mini-select" title={tr('Footswitch que liga e desliga este bloco', 'Footswitch that turns this block on and off')}>
           <span>FS</span>
           <select value={footswitch ?? ''} onChange={e => onFootswitch(e.target.value === '' ? null : Number(e.target.value))}>
-            <option value="">Nenhum</option>
+            <option value="">{tr('Nenhum', 'None')}</option>
             {[0, 1, 2, 3, 4].map(i => <option key={i} value={i}>FS{i + 1}</option>)}
           </select>
         </label>
-        <button className={'power' + (block.enabled ? ' on' : '')} onClick={onToggle} title={block.enabled ? 'Desligar' : 'Ligar'}>
-          <Icon name="power" />{block.enabled ? 'Ligado' : 'Desligado'}
+        <button className={'power' + (block.enabled ? ' on' : '')} onClick={onToggle} title={block.enabled ? tr('Desligar', 'Turn off') : tr('Ligar', 'Turn on')}>
+          <Icon name="power" />{block.enabled ? tr('Ligado', 'On') : tr('Desligado', 'Off')}
         </button>
-        <MenuButton owner="inspector" title="Opções do bloco" items={menu} />
+        <MenuButton owner="inspector" title={tr('Opções do bloco', 'Block options')} items={menu} />
       </div>
       {top}
       <div className="params">
         {block.params.map((v, k) => <Param key={k} k={k} v={v} def={defs?.[k]} onChange={x => onParam(k, x)} ctl={ctl} />)}
-        {!block.params.length && <p className="muted">Este bloco não tem parâmetros.</p>}
+        {!block.params.length && <p className="muted">{tr('Este bloco não tem parâmetros.', 'This block has no parameters.')}</p>}
       </div>
       {block.paired && (
         <div className="cab-part">
@@ -1015,7 +1033,7 @@ function Param({ k, v, def, onChange, ctl }: { k: number; v: unknown; def?: Para
   const [open, setOpen] = useState(false)
   const a = ctl?.of(k)
   const button = ctl && (
-    <button className={'ctl-btn' + (a ? ' on' : '') + (open ? ' open' : '')} title={a ? `Controlado por ${CONTROL_SOURCES[a.source]}` : 'Pôr sob um controlador (EXP, footswitch, MIDI, snapshots)'}
+    <button className={'ctl-btn' + (a ? ' on' : '') + (open ? ' open' : '')} title={a ? tr(`Controlado por ${CONTROL_SOURCES[a.source]}`, `Controlled by ${CONTROL_SOURCES[a.source]}`) : tr('Pôr sob um controlador (EXP, footswitch, MIDI, snapshots)', 'Assign to a controller (EXP, footswitch, MIDI, snapshots)')}
       onClick={e => { e.preventDefault(); setOpen(o => !o) }}>{a ? CONTROL_SOURCES[a.source].replace(' ', '') : <Icon name="link" size={13} />}</button>
   )
   return (
@@ -1041,18 +1059,18 @@ function ControllerEditor({ k, kind, def, a, ctl }: { k: number; kind: string; d
     if (a && Number.isFinite(x) && x !== +cur.toFixed(3)) ctl.range(k, end, x)
   }
   const onEnter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }
-  const range = def && Number.isFinite(def.min) && Number.isFinite(def.max) ? `${def.min} a ${def.max}` : ''
+  const range = def && Number.isFinite(def.min) && Number.isFinite(def.max) ? tr(`${def.min} a ${def.max}`, `${def.min} to ${def.max}`) : ''
   return (
     <div className="ctl-editor">
-      <label>Controlador
+      <label>{tr('Controlador', 'Controller')}
         <select value={a?.source ?? 0} onChange={e => ctl.assign(k, Number(e.target.value))}>
           {CONTROL_SOURCES.map((name, i) => <option key={i} value={i}>{name}</option>)}
         </select>
       </label>
       {a && kind !== 'bool' && <>
-        <label>Mín <input value={lo} onChange={e => setLo(e.target.value)} onBlur={() => commit('min', lo)} onKeyDown={onEnter} /></label>
-        <label>Máx <input value={hi} onChange={e => setHi(e.target.value)} onBlur={() => commit('max', hi)} onKeyDown={onEnter} /></label>
-        {range && <span className="muted small">faixa {range}</span>}
+        <label>{tr('Mín', 'Min')} <input value={lo} onChange={e => setLo(e.target.value)} onBlur={() => commit('min', lo)} onKeyDown={onEnter} /></label>
+        <label>{tr('Máx', 'Max')} <input value={hi} onChange={e => setHi(e.target.value)} onBlur={() => commit('max', hi)} onKeyDown={onEnter} /></label>
+        {range && <span className="muted small">{tr('faixa', 'range')} {range}</span>}
       </>}
       {a?.source === SRC_MIDI && (
         <label>CC <input className="cc" value={cc} onChange={e => setCc(e.target.value)} onKeyDown={onEnter}
@@ -1065,7 +1083,7 @@ function ControllerEditor({ k, kind, def, a, ctl }: { k: number; kind: string; d
 function ParamControl({ k, v, def, onChange, extra }: { k: number; v: unknown; def?: ParamDef; onChange: (x: number | boolean) => void; extra?: React.ReactNode }) {
   const kind = paramKind(v as never)
   const n = paramNumber(v as never)
-  const name = def?.name ?? `Parâmetro ${k + 1}`
+  const name = def?.name ?? tr(`Parâmetro ${k + 1}`, `Parameter ${k + 1}`)
   const pl = 'pl' + (def?.hxtra ? ' hx' : '')
   const tip = def?.hxtra ? `${def.id} (HXtra)` : def?.id
   if (def?.options && kind !== 'bool') {
@@ -1103,7 +1121,7 @@ function ParamControl({ k, v, def, onChange, extra }: { k: number; v: unknown; d
           {extra}
         </div>
         <input type="range" min={lo} max={hi} step={step} value={n} style={{ '--pct': `${pct}%` } as React.CSSProperties}
-          title={def?.def !== undefined ? 'Duplo clique volta ao padrão' : undefined}
+          title={def?.def !== undefined ? tr('Duplo clique volta ao padrão', 'Double-click to reset to default') : undefined}
           onChange={e => onChange(Number(e.target.value))}
           onDoubleClick={() => def?.def !== undefined && onChange(Number(def.def))} />
       </div>
@@ -1137,23 +1155,23 @@ function NamPanel({ block, irs, captures, before, onModel }: {
       <div className="nam-head">
         <Icon name="catNam" />
         <label className="nam-model">
-          <span>Captura</span>
+          <span>{tr('Captura', 'Capture')}</span>
           <select value={slot} onChange={e => onModel(Number(e.target.value))}>
-            {!ir && <option value={slot}>{slot >= 1 && slot <= 128 ? `${slot}: vazio` : `${slot}: fora dos slots`}</option>}
+            {!ir && <option value={slot}>{slot >= 1 && slot <= 128 ? tr(`${slot}: vazio`, `${slot}: empty`) : tr(`${slot}: fora dos slots`, `${slot}: outside the slots`)}</option>}
             {known.map(i => <option key={i.slot} value={i.slot + 1}>{i.slot + 1}: {i.name}</option>)}
-            {ir && !captures[ir.slot] && <option value={slot}>{slot}: {ir.name}{cap === null ? ' (não é captura)' : ''}</option>}
+            {ir && !captures[ir.slot] && <option value={slot}>{slot}: {ir.name}{cap === null ? tr(' (não é captura)', ' (not a capture)') : ''}</option>}
             {irs.filter(i => captures[i.slot] === null && i.slot !== slot - 1).length > 0 && (
-              <optgroup label="IRs comuns">
+              <optgroup label={tr('IRs comuns', 'Regular IRs')}>
                 {irs.filter(i => captures[i.slot] === null && i.slot !== slot - 1).map(i => <option key={i.slot} value={i.slot + 1}>{i.slot + 1}: {i.name}</option>)}
               </optgroup>
             )}
           </select>
         </label>
         <span className="muted small nam-facts">
-          {cap === undefined ? (ir ? 'lendo o slot…' : '')
-            : cap === null ? 'Esse slot tem um IR comum, não uma captura: o bloco fica sem som.'
-            : <>{cap.inputDbu !== undefined ? <>Calibrada a <b>{cap.inputDbu.toFixed(1)} dBu</b> (a HX Stomp chega a {11.5} dBu)</> : 'Sem calibração de entrada'}
-              {cap.loudness !== undefined ? <>, loudness {cap.loudness.toFixed(1)} dB, levada a -18 dB</> : ''}</>}
+          {cap === undefined ? (ir ? tr('lendo o slot…', 'reading the slot…') : '')
+            : cap === null ? tr('Esse slot tem um IR comum, não uma captura: o bloco fica sem som.', 'This slot holds a regular IR, not a capture: the block makes no sound.')
+            : <>{cap.inputDbu !== undefined ? <>{tr('Calibrada a', 'Calibrated at')} <b>{cap.inputDbu.toFixed(1)} dBu</b> {tr(`(a HX Stomp chega a ${11.5} dBu)`, `(the HX Stomp reaches ${11.5} dBu)`)}</> : tr('Sem calibração de entrada', 'No input calibration')}
+              {cap.loudness !== undefined ? <>, loudness {cap.loudness.toFixed(1)} dB, {tr('levada a -18 dB', 'brought to -18 dB')}</> : ''}</>}
         </span>
       </div>
       {cap !== null && <CaptureMeter capture={cap ?? undefined} inputDb={inputDb} before={before} />}
@@ -1180,7 +1198,7 @@ function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
 }) {
   const j = readJunctions(preset)
   const me = j[which] as Junction | undefined
-  if (!me) return <div className="empty-state"><p className="muted">Este preset não tem {which}.</p></div>
+  if (!me) return <div className="empty-state"><p className="muted">{tr(`Este preset não tem ${which}.`, `This preset has no ${which}.`)}</p></div>
   const m = model(me.model)
   const bPos = blocks.filter(b => b.path === 1 && !b.empty).map(b => b.slot)
   const first = bPos.length ? Math.min(...bPos) : 8, last = bPos.length ? Math.max(...bPos) : -1
@@ -1189,7 +1207,7 @@ function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
   const options = which === 'split'
     ? Array.from({ length: 8 }, (_, b) => b).filter(b => b <= first && b < e)
     : Array.from({ length: 9 }, (_, b) => b).filter(b => b > last && b > s)
-  const name = (b: number) => (b === 8 ? 'a saída' : `a posição ${b + 1}`)
+  const name = (b: number) => (b === 8 ? tr('a saída', 'the output') : tr(`a posição ${b + 1}`, `position ${b + 1}`))
   return (
     <div className="inspector junction-panel">
       <div className="insp-head">
@@ -1197,8 +1215,8 @@ function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
         <span className="rename static">{which === 'split' ? 'Split' : 'Join'}</span>
         <span className="insp-meta">{m?.name ?? m?.symbol ?? ''}</span>
         <div className="spacer" />
-        <label className="mini-select" title={which === 'split' ? 'Onde o caminho B sai do A' : 'Onde o caminho B volta para o A'}>
-          <span>{which === 'split' ? 'Sai antes de' : 'Volta antes de'}</span>
+        <label className="mini-select" title={which === 'split' ? tr('Onde o caminho B sai do A', 'Where Path B leaves Path A') : tr('Onde o caminho B volta para o A', 'Where Path B rejoins Path A')}>
+          <span>{which === 'split' ? tr('Sai antes de', 'Leaves before') : tr('Volta antes de', 'Rejoins before')}</span>
           <select value={(which === 'split' ? s : e)} onChange={ev => onAttach(which, Number(ev.target.value) + 1)}>
             {options.map(b => <option key={b} value={b}>{name(b)}</option>)}
           </select>
@@ -1206,9 +1224,9 @@ function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
       </div>
       <div className="params">
         {me.values.map((v, k) => <Param key={k} k={k} v={v} def={m?.params[k]} onChange={x => onParam(which, k, x)} />)}
-        {!me.values.length && <p className="muted">Sem parâmetros.</p>}
+        {!me.values.length && <p className="muted">{tr('Sem parâmetros.', 'No parameters.')}</p>}
       </div>
-      <p className="muted small junction-note">O caminho B tem {bPos.length} bloco{bPos.length === 1 ? '' : 's'}, entre {name(s)} e {name(e)}.</p>
+      <p className="muted small junction-note">{tr(`O caminho B tem ${bPos.length} bloco${bPos.length === 1 ? '' : 's'}, entre ${name(s)} e ${name(e)}.`, `Path B has ${bPos.length} block${bPos.length === 1 ? '' : 's'}, between ${name(s)} and ${name(e)}.`)}</p>
     </div>
   )
 }

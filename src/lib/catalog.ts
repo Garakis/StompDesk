@@ -11,6 +11,8 @@
 //                      valueType, displayType, min, max, default}]}; symbolicID drops Mono/Stereo.
 //   HX_ModelCatalog.json  the browser tree: categories with id, name, color.
 
+import { tr } from '../i18n'
+
 export interface ParamDef {
   id: string
   name: string
@@ -69,7 +71,7 @@ type Files = Record<string, string>   // file name -> text
 
 export function buildCatalog(files: Files, source: string): Catalog {
   const sym = JSON.parse(files['Helix.sym'] ?? 'null') as { symbol: string; parameters: string[] }[] | null
-  if (!Array.isArray(sym)) throw new Error('Helix.sym não encontrado ou inválido')
+  if (!Array.isArray(sym)) throw new Error(tr('Helix.sym não encontrado ou inválido', 'Helix.sym not found or invalid'))
   const defs = new Map<string, { name?: string; name_stereo?: string; params: Record<string, unknown>[]; group?: string }>()
   for (const [f, text] of Object.entries(files)) {
     if (!f.endsWith('.models')) continue
@@ -153,7 +155,7 @@ export async function catalogFromFiles(list: FileList): Promise<Catalog> {
   for (const f of Array.from(list)) {
     if (f.name === 'Helix.sym' || f.name === 'HX_ModelCatalog.json' || f.name.endsWith('.models')) files[f.name] = await f.text()
   }
-  return buildCatalog(files, 'pasta escolhida')
+  return buildCatalog(files, tr('pasta escolhida', 'chosen folder'))
 }
 
 /** A knob's value roughly as HX Edit shows it, from its displayType (valueType 0 int, 1 float, 2 bool). */
@@ -169,7 +171,7 @@ export function formatValue(p: ParamDef | undefined, v: number): string {
   if (t === 'generic_knob' || t === 'raw_knob' || t === 'amp_boost') return (v * 10).toFixed(1)
   if (t.startsWith('percent')) return `${Math.round(v * 100)}%`
   if (t.startsWith('volume')) return `${v.toFixed(1)} dB`
-  if (t === 'pan') return v === 0.5 ? 'Centro' : v < 0.5 ? `L${Math.round((0.5 - v) * 200)}` : `R${Math.round((v - 0.5) * 200)}`
+  if (t === 'pan') return v === 0.5 ? tr('Centro', 'Center') : v < 0.5 ? `L${Math.round((0.5 - v) * 200)}` : `R${Math.round((v - 0.5) * 200)}`
   if (/cut$|frequency/.test(t)) return v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`
   if (/time_ms/.test(t)) return v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`
   if (t === 'cents') return `${v.toFixed(0)} cents`

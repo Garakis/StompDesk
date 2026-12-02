@@ -6,6 +6,8 @@
 //   type 2 = SYN (then u32 mtu<<16), type 1 = everything else
 // Stream header, 2 x u32 LE:     flags<<24 | seq<<8,  receive-window edge
 
+import { tr } from '../i18n'
+
 export const VID_LINE6 = 0x0e41
 export const PID_HX_STOMP = 0x4246
 export const PID_HX_STOMP_XL = 0x4253
@@ -58,7 +60,7 @@ export class UsbLink {
   private constructor(public dev: USBDevice, private epIn: number, private epOut: number, public mtu: number) {}
 
   static async request(): Promise<UsbLink> {
-    if (!('usb' in navigator)) throw new ProtocolError('Este navegador não tem WebUSB. Use Chrome ou Edge no desktop.')
+    if (!('usb' in navigator)) throw new ProtocolError(tr('Este navegador não tem WebUSB. Use Chrome ou Edge no desktop.', 'This browser has no WebUSB. Use Chrome or Edge on desktop.'))
     const dev = await navigator.usb.requestDevice({
       filters: [{ vendorId: VID_LINE6, productId: PID_HX_STOMP }, { vendorId: VID_LINE6, productId: PID_HX_STOMP_XL }],
     })
@@ -80,13 +82,13 @@ export class UsbLink {
     const bulk = alt ? alt.endpoints.filter(e => e.type === 'bulk') : []
     if (!alt || alt.interfaceClass !== 0xff || bulk.length !== 2) {
       await dev.close().catch(() => {})
-      throw new ProtocolError('A interface 0 não é a interface de mensagens da HX Stomp.')
+      throw new ProtocolError(tr('A interface 0 não é a interface de mensagens da HX Stomp.', 'Interface 0 is not the HX Stomp message interface.'))
     }
     try {
       await dev.claimInterface(0)
     } catch (e) {
       await dev.close().catch(() => {})
-      throw new ProtocolError('A HX Stomp já está em uso por outro programa ou aba. Feche o HX Edit ou a outra aba do StompDesk e tente de novo.')
+      throw new ProtocolError(tr('A HX Stomp já está em uso por outro programa ou aba. Feche o HX Edit ou a outra aba do StompDesk e tente de novo.', 'The HX Stomp is already in use by another program or tab. Close HX Edit or the other StompDesk tab and try again.'))
     }
     const epIn = bulk.find(e => e.direction === 'in')!
     const epOut = bulk.find(e => e.direction === 'out')!
@@ -104,7 +106,7 @@ export class UsbLink {
       try {
         r = await this.dev.transferIn(this.epIn, 0x4000)
       } catch (e) {
-        if (!this.closed) this.fail('USB desconectado: ' + (e as Error).message)
+        if (!this.closed) this.fail(tr('USB desconectado: ', 'USB disconnected: ') + (e as Error).message)
         return
       }
       if (!r.data || !r.data.byteLength || Date.now() < this.discardUntil) continue
@@ -157,7 +159,7 @@ export class UsbLink {
 
   write(msg: Uint8Array): Promise<void> {
     const job = this.outChain.then(async () => {
-      if (this.closed) throw new ProtocolError('link fechado')
+      if (this.closed) throw new ProtocolError(tr('link fechado', 'link closed'))
       const r = await this.dev.transferOut(this.epOut, msg as BufferSource)
       if (r.status !== 'ok') throw new ProtocolError('bulk OUT ' + r.status)
     })
@@ -234,7 +236,7 @@ export class Stream {
     const end = Date.now() + ms
     while (!cond()) {
       if (this.error) throw this.error
-      if (Date.now() > end) throw new ProtocolError(`sem resposta da HX Stomp (${what})`)
+      if (Date.now() > end) throw new ProtocolError(tr(`sem resposta da HX Stomp (${what})`, `no reply from the HX Stomp (${what})`))
       await this.wait(Math.max(1, Math.min(100, end - Date.now())))
     }
     if (this.error) throw this.error
@@ -255,7 +257,7 @@ export class Stream {
   handle(m: Msg) {
     const f = m.flags!
     if (f & F_SYN) {
-      if (this.rxSeq !== null) throw new ProtocolError('SYN inesperado da HX Stomp')
+      if (this.rxSeq !== null) throw new ProtocolError(tr('SYN inesperado da HX Stomp', 'unexpected SYN from the HX Stomp'))
       this.rxSeq = m.seq!
       this.peerMtu = m.mtu ?? 0
       this.peerWindow = m.window!
@@ -263,13 +265,13 @@ export class Stream {
       return
     }
     if (this.rxSeq === null) return                 // a leftover from an earlier session
-    if (((m.seq! - this.rxSeq) & 0xff) !== 1) throw new ProtocolError(`salto de sequência: ${m.seq} depois de ${this.rxSeq}`)
+    if (((m.seq! - this.rxSeq) & 0xff) !== 1) throw new ProtocolError(tr(`salto de sequência: ${m.seq} depois de ${this.rxSeq}`, `sequence jump: ${m.seq} after ${this.rxSeq}`))
     this.rxSeq = m.seq!
     if (f & (F_DATA | F_WIN)) {
       this.peerWindow = m.window!
       if (f & F_DATA && m.data && m.data.length) this.rx = concat([this.rx, m.data])
     }
-    if (f & F_FIN) { this.finished = true; throw new ProtocolError('a HX Stomp fechou o stream (recusou o pedido)') }
+    if (f & F_FIN) { this.finished = true; throw new ProtocolError(tr('a HX Stomp fechou o stream (recusou o pedido)', 'the HX Stomp closed the stream (refused the request)')) }
     this.wake()
   }
 
@@ -290,7 +292,7 @@ export class Stream {
   }
 
   async write(data: Uint8Array, ms = 5000) {
-    await this.until(() => this.sent + data.length <= this.peerWindow, ms, 'janela')
+    await this.until(() => this.sent + data.length <= this.peerWindow, ms, tr('janela', 'window'))
     await this.send(F_DATA, data)
   }
 

@@ -3,6 +3,7 @@
 // write them back unchanged. Read-only: making a backup changes nothing on the unit.
 
 import { EmptySlot, type HxDevice, type IrInfo, type PresetName } from './device'
+import { tr } from '../i18n'
 
 export const BACKUP_FORMAT = 'stompdesk-backup'
 
@@ -75,8 +76,8 @@ function unbase64(s: string) {
 /** Read and check a backup file. */
 export async function readBackupFile(f: File): Promise<Backup> {
   let b: Backup
-  try { b = JSON.parse(await f.text()) } catch { throw new Error('O arquivo não é um JSON válido.') }
-  if (b?.format !== BACKUP_FORMAT || b.version !== 1 || !Array.isArray(b.presets)) throw new Error('Não é um backup do StompDesk.')
+  try { b = JSON.parse(await f.text()) } catch { throw new Error(tr('O arquivo não é um JSON válido.', 'The file is not valid JSON.')) }
+  if (b?.format !== BACKUP_FORMAT || b.version !== 1 || !Array.isArray(b.presets)) throw new Error(tr('Não é um backup do StompDesk.', 'Not a StompDesk backup.'))
   return b
 }
 
@@ -97,7 +98,7 @@ export async function restore(dev: HxDevice, b: Backup, indexes: number[],
       await dev.writeSlot(b.setlist, p.index, doc, p.name)
       const back = await dev.readSlot(b.setlist, p.index)
       const same = back.length === doc.length && back.every((x, i) => x === doc[i])
-      out.push({ index: p.index, name: p.name, ok: same, error: same ? undefined : 'o slot não ficou igual ao backup' })
+      out.push({ index: p.index, name: p.name, ok: same, error: same ? undefined : tr('o slot não ficou igual ao backup', 'the slot does not match the backup') })
     } catch (e) {
       out.push({ index: p.index, name: p.name, ok: false, error: (e as Error).message })
     }

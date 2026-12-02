@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { HxDevice } from '../lib/device'
 import { decodeFrame, H, leds as readLeds, paint, W } from '../lib/mirror'
+import { tr } from '../i18n'
 
 /** The unit's LCD, live (HXtra screen mirror, command 0x52). */
 export function Mirror({ dev, onLeds }: { dev: HxDevice; onLeds: (l: { rgb: string; mode: number }[]) => void }) {
@@ -55,10 +56,10 @@ export function Mirror({ dev, onLeds }: { dev: HxDevice; onLeds: (l: { rgb: stri
     <div className="mirror">
       <div className="mirror-screen">
         <canvas ref={canvas} width={W} height={H} />
-        {!on && <div className="mirror-off">Espelho pausado</div>}
+        {!on && <div className="mirror-off">{tr('Espelho pausado', 'Mirror paused')}</div>}
       </div>
       <div className="mirror-bar">
-        <button className="ghost" onClick={() => setOn(v => !v)}>{on ? 'Pausar' : 'Retomar'}</button>
+        <button className="ghost" onClick={() => setOn(v => !v)}>{on ? tr('Pausar', 'Pause') : tr('Retomar', 'Resume')}</button>
         <span className="muted">{on ? `${fps} fps` : ''}</span>
         {err && <span className="err">{err}</span>}
       </div>

@@ -8,6 +8,7 @@
 import type { Catalog, ModelDef, ParamDef } from './catalog'
 import { F32, Str, type MP } from './msgpack'
 import { encodePreset, PATH_A_SLOTS, PATH_B_SLOTS } from './preset'
+import { tr } from '../i18n'
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
 type Obj = { [k: string]: Json }
@@ -45,7 +46,7 @@ function modelFor(cat: Catalog, sym: Map<string, ModelDef>, node: Obj): ModelDef
   if (exact && exact.symbol === id && !exact.variants) return exact
   const want = node['@stereo'] === true ? 'Stereo' : 'Mono'
   const m = sym.get(id + want) ?? sym.get(id + (want === 'Mono' ? 'Stereo' : 'Mono')) ?? exact
-  if (!m) throw new HlxError(`modelo desconhecido: ${id}`)
+  if (!m) throw new HlxError(tr(`modelo desconhecido: ${id}`, `unknown model: ${id}`))
   return m
 }
 
@@ -57,7 +58,7 @@ function engineFor(node: Obj, m: ModelDef, withCab: boolean): number {
   if (t === 7) return 8
   if (t === 5) return /2048/.test(m.symbol) ? 20 : 19
   if (t === 0 && m.group !== 'Cab' && m.group !== 'Send/Return') return 1
-  throw new HlxError(`${m.name}: esse tipo de bloco (@type ${String(t)}) ainda não é importado`)
+  throw new HlxError(tr(`${m.name}: esse tipo de bloco (@type ${String(t)}) ainda não é importado`, `${m.name}: this block type (@type ${String(t)}) cannot be imported yet`))
 }
 
 /** Knob values in the order the unit stores them. */
@@ -71,13 +72,13 @@ export interface ImportResult { doc: Uint8Array; name: string; notes: string[] }
 export function fromHlx(file: Obj, cat: Catalog, firmware = 0x03800000): ImportResult {
   const notes: string[] = []
   const data = file.data
-  if (!isObj(data) || !isObj(data.tone)) throw new HlxError('não é um arquivo .hlx (falta data.tone)')
+  if (!isObj(data) || !isObj(data.tone)) throw new HlxError(tr('não é um arquivo .hlx (falta data.tone)', 'not a .hlx file (data.tone is missing)'))
   const tone = data.tone
   const dsp0 = isObj(tone.dsp0) ? tone.dsp0 : {}
-  if (isObj(tone.dsp1) && Object.keys(tone.dsp1).length) throw new HlxError('preset de duas DSPs (Helix): a HX Stomp tem uma só')
+  if (isObj(tone.dsp1) && Object.keys(tone.dsp1).length) throw new HlxError(tr('preset de duas DSPs (Helix): a HX Stomp tem uma só', 'two-DSP preset (Helix): the HX Stomp has only one'))
   const name = String(isObj(data.meta) ? data.meta.name ?? '' : '').trim().slice(0, 16) || 'Imported'
   const sym = bySymbol(cat)
-  const endpoint = (s: string) => { const m = sym.get(s); if (!m) throw new HlxError(`o catálogo não tem ${s}`); return m }
+  const endpoint = (s: string) => { const m = sym.get(s); if (!m) throw new HlxError(tr(`o catálogo não tem ${s}`, `the catalog has no ${s}`)); return m }
 
   // Slots: 0 input, 1..8 path A, 9 output, 10 split (+ input B), 11..18 path B, 19 join (+ output B).
   const slots: MP[] = Array.from({ length: 20 }, () => M([19, 8], [20, null]))
@@ -87,9 +88,9 @@ export function fromHlx(file: Obj, cat: Catalog, firmware = 0x03800000): ImportR
   for (const [key, node] of blocks) {
     const path = node['@path'] === 1 ? 1 : 0
     const pos = Number(node['@position'] ?? -1)
-    if (!(pos >= 0 && pos < 8)) throw new HlxError(`${key}: posição ${String(node['@position'])} fora do caminho`)
+    if (!(pos >= 0 && pos < 8)) throw new HlxError(tr(`${key}: posição ${String(node['@position'])} fora do caminho`, `${key}: position ${String(node['@position'])} is outside the path`))
     const slot = (path ? PATH_B_SLOTS : PATH_A_SLOTS)[pos]
-    if (slotOf.has(key) || [...slotOf.values()].includes(slot)) throw new HlxError(`dois blocos na posição ${pos + 1} do caminho ${path ? 'B' : 'A'}`)
+    if (slotOf.has(key) || [...slotOf.values()].includes(slot)) throw new HlxError(tr(`dois blocos na posição ${pos + 1} do caminho ${path ? 'B' : 'A'}`, `two blocks at position ${pos + 1} of path ${path ? 'B' : 'A'}`))
     const m = modelFor(cat, sym, node)
     const cabKey = typeof node['@cab'] === 'string' ? node['@cab'] : undefined
     const cabNode = cabKey && isObj(dsp0[cabKey]) ? dsp0[cabKey] as Obj : undefined
@@ -150,7 +151,7 @@ export function fromHlx(file: Obj, cat: Catalog, firmware = 0x03800000): ImportR
       if (!isObj(c)) continue
       const w = where(nodeKey, id)
       const source = Number(c['@controller'] ?? 0)
-      if (!w || !(source >= 1 && source <= 9)) { notes.push(`controlador de ${nodeKey}.${id} ignorado`); continue }
+      if (!w || !(source >= 1 && source <= 9)) { notes.push(tr(`controlador de ${nodeKey}.${id} ignorado`, `controller of ${nodeKey}.${id} ignored`)); continue }
       found.push({ nodeKey, id, c, w, source })
     }
   }
@@ -175,7 +176,7 @@ export function fromHlx(file: Obj, cat: Catalog, firmware = 0x03800000): ImportR
     if (!isObj(f)) continue
     const slot = slotOf.get(nodeKey)
     const fs = Number(f['@fs_index'] ?? 0) - 1
-    if (slot === undefined || !(fs >= 0 && fs < 5)) { notes.push(`footswitch de ${nodeKey} ignorado`); continue }
+    if (slot === undefined || !(fs >= 0 && fs < 5)) { notes.push(tr(`footswitch de ${nodeKey} ignorado`, `footswitch of ${nodeKey} ignored`)); continue }
     perSwitch[fs].push({ primary: f['@fs_primary'] === true, entry: fsEntry(f, M([0, 1], [5, Str.of(String(f['@fs_label'] ?? '') + '\0')], [6, Number(f['@fs_ledcolor'] ?? 0)], [7, f['@fs_enabled'] === true], [8, slot], [2, 0])) })
   }
   for (const p of fsParams) perSwitch[p.fs].push(p)

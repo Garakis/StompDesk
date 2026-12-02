@@ -1,77 +1,82 @@
+English | [Português](README.pt-BR.md)
+
 # StompDesk
 
-Editor no navegador para a Line 6 HX Stomp / HX Stomp XL, feito em React + TypeScript, conversando com a pedaleira por **WebUSB** no mesmo canal que o editor oficial usa. Construído em cima do protocolo mapeado pelo [HXtra](https://github.com/wisemandenny/hxtra) (GPL-3.0); por isso este projeto também é GPL-3.0.
+Browser editor for the Line 6 HX Stomp / HX Stomp XL, built with React + TypeScript, talking to the unit over **WebUSB** on the same channel the official editor uses. Built on the protocol mapped by [HXtra](https://github.com/wisemandenny/hxtra) (GPL-3.0); that is why this project is also GPL-3.0.
 
-## O que faz
+Live app: [https://stomp-desk.vercel.app](https://stomp-desk.vercel.app) (there is a demo mode to try it without a unit).
 
-- Lista os presets do setlist atual e troca de preset (`0x14`, librarian `0x01`).
-- Lê o edit buffer (`0x16`) e mostra a cadeia em grade, como no Cortex Control: blocos com ícone da categoria, caminho A e caminho B, cada um com 8 posições e até 8 blocos no total. O caminho B sai e volta por dois pontos (split e join); clicando neles, o painel mostra onde o B sai e volta e os ajustes de cada um (balance; nível, pan e polaridade).
-- Liga/desliga blocos, mexe nos parâmetros e remove blocos; as edições vão para o edit buffer (`0x15`) com debounce de 350 ms.
-- Move blocos arrastando (`0x2b`).
-- Troca o modelo de um bloco e adiciona blocos em posições vazias, com um navegador de modelos por categoria (`0x28`); liga e desliga ao vivo (`0x29`).
-- Footswitches FS1 a FS5: nome, cor do LED, latching ou momentâneo, e o que cada um liga e desliga; no painel do bloco, um seletor põe o bypass do bloco num footswitch (`0x21`, `0x38` a `0x3e`).
-- Controladores: cada knob tem um botão para pô-lo sob EXP 1 e 2, FS1 a FS5, MIDI CC ou Snapshots, com mínimo, máximo e número do CC (`0x25`, `0x40` a `0x42`). As atribuições são lidas da tabela do próprio preset. Os comandos vão um de cada vez, espaçados: mandados em sequência rápida, congelaram a pedaleira num teste.
-- Amp+cab num bloco só: o seletor cria o amp com o cab sugerido pelo HX Edit, e o painel do bloco mostra os knobs do cab, troca e remove o cab. Os ajustes do amp sobrevivem à troca de cab (a pedaleira zera, o app devolve).
-- Backup do setlist inteiro num arquivo: cada preset como está gravado na pedaleira (`0x04` do librarian) e a lista de IRs (`0x0d`). Só lê, não muda nada na pedaleira.
-- IRs: lista, envia um `.wav` (converte para 48 kHz e corta em 2048 amostras quando precisa), renomeia e apaga (`0x09`, `0x0a`, `0x0f` do librarian). O envio só termina quando a lista da pedaleira mostra o IR novo.
-- Restaura um backup (`0x08` do librarian): você escolhe quais presets voltam, o app pode baixar antes um backup do estado atual, e cada slot é lido de volta e conferido byte a byte.
-- Blocos favoritos: no painel de um bloco, "★ Favoritar" guarda o modelo (e o cab, num amp+cab), os knobs como estão e se está ligado. Ficam neste navegador; dá para exportar e importar num arquivo. Ao clicar numa posição vazia, o grupo "★ Favoritos" do seletor insere o bloco: a pedaleira cria com os valores padrão (`0x28`) e o app manda de volta cada knob diferente (`0x1e`). Atribuições de controlador não vão junto.
-- Global EQ (primeira página das globais): a curva de resposta desenhada, liga/desliga, as três bandas com frequência, Q e ganho, low cut e high cut, e a volta ao padrão de fábrica (`0x4c` lê tudo de uma vez, `0x19` grava, `0x4d` reseta).
-- Global Settings (`0x18`/`0x19`): lê as configurações globais da pedaleira por página (Ins/Outs, MIDI/Tempo, Footswitches, EXP Pedals, Preferences, Displays, Variax), com os nomes da tela da pedaleira, e grava cada mudança na hora, no tipo que a pedaleira espera. Onde o app não sabe o que um número significa, mostra o número.
-- Presets na memória, pela lista: renomear (`0x06` do librarian), copiar e colar, trocar dois de lugar e apagar (`0x10`). Cada gravação é lida de volta e conferida byte a byte; antes de sobrescrever ou apagar um preset que tem conteúdo, o app baixa um backup dele. Apagar não desloca os outros presets; o apagado fica como "New Preset" e sem documento nenhum na pedaleira.
-- Snapshots lado a lado: nome, LED, tempo, quais blocos ficam ligados em cada um e o valor dos knobs sob o controlador Snapshots, com destaque no que muda. Renomeia (`0x59`), troca o LED (`0x62`) e copia e cola o snapshot atual (`0x5a`, `0x5b`; colar leva o nome junto).
-- Exporta presets como `.hlx`, o arquivo do HX Edit: o carregado (com a edição não salva, se houver) ou qualquer um da lista, como está gravado. Leva blocos e knobs, amp+cab, caminhos A e B, snapshots (blocos ligados e valores), footswitches, controladores, tempo e a tabela de IRs. Conferido contra 39 presets que existem nos dois formatos (os `.hlx` do HX Edit e os mesmos presets lidos da pedaleira): saem iguais, fora campos que mudam com a versão do HX Edit.
-- Importa `.hlx` (⤒ num preset da lista): o arquivo vira o documento da pedaleira e é gravado naquele lugar como um colar, com backup antes e conferência byte a byte. Nos mesmos 39 presets, o documento montado sai igual ao que o HX Edit gravou na pedaleira (23 byte a byte; os outros só mudam a numeração interna dos controladores ou foram editados depois). O que ainda não tem regra conferida (cab sozinho, looper, FX loop, preset de duas DSPs) é recusado, sem chute.
-- Fica ouvindo o serviço de notificações: o que você muda na pedaleira aparece aqui.
-- **Com firmware HXtra:**
-  - espelho da tela ao vivo, com os LEDs dos footswitches (`0x52`, build com `HX_SCREEN_MIRROR=1`);
-  - footswitches, knobs e botões da pedaleira clicáveis (`0x51`, build com `HX_USB_INPUT=1`).
-  - snapshots 1 a 6 (HXtra "More snapshots") pelo MIDI CC 69 na porta USB-MIDI da própria pedaleira, via Web MIDI (botão "4 a 6 via MIDI"). Testado numa HX Stomp: a pedaleira troca e marca o preset como alterado. Pela USB ela informa só a posição dentro do banco (4 aparece como 1), então o app sabe o banco pelo que ele mesmo mandou; uma troca de banco feita no footswitch não aparece aqui.
-  - **NAM A2 Lite:** o bloco 555 aparece com os dez knobs do HXtra (Input e Output em dB, Bass, Mid, Mid Freq, Q, Treble, High Cut, Polarity) e um seletor de captura pela lista de IRs. O painel mostra como a captura foi feita (o `input_level_dbu` e a loudness gravados no cabeçalho do `.wav`) e a correção que o HXtra aplica na entrada (11,5 dBu da HX Stomp menos o da captura).
-  - **Capturas na lista de IRs:** cada slot é lido (`0x0b` do librarian) e as capturas ganham a marca NAM com a calibração. Um `.wav` de captura só é enviado como está: o app recusa converter a taxa ou cortar, que estragariam os pesos.
-  - **Envia `.nam` direto:** o botão da aba IRs aceita o `.nam` e converte com o próprio conversor do HXtra (`src/lib/vendor/nam2ir-core.js`). Conferido: as quatro capturas da unidade de teste, convertidas aqui, têm o mesmo MD5 dos slots onde estão gravadas. Antes de enviar o app mostra o equipamento, quem capturou, a calibração e a loudness, e avisa se as mesmas amostras já estão num slot.
-  - **`.hlx`:** o bloco NAM sai como o Xenomorph Fuzz Mono, com os valores dele, como o HXtra faz para o HX Edit manter o bloco. Os knobs extras do HXtra saem quando o bloco os guarda; ao importar um arquivo sem eles, entram com o padrão (medidor desligado, gate desligado).
-  - **Metronome** (modelo 181), os knobs do medidor de compressão nos seis compressores, o gate dos blocos FX Loop e Return e o Input Sidechain do Noise Gate, com os nomes em verde-água, como na pedaleira.
-  - **Global Settings do HXtra** (IDs 204 a 229): BPM, Breathing Line, Tuner, FS1 a FS5 Hold, FS6 a FS10 Function, Tap LED, cores de preset, Path A Out e uso de DSP. Só leitura: o firmware recusa gravá-las pelo USB (testado).
-  - **Nomes reais** dos modelos (Deez One Mod vira Boss DS-1 Mod), opção no menu ⋯, com a tabela do HXtra.
-  O app detecta sozinho se esses comandos existem; num firmware stock esses painéis somem. O HXtra é reconhecido pela resposta à configuração 204, que um firmware stock recusa.
-- **Medidor de nível** pelo áudio USB da HX Stomp (ela aparece no computador como interface de 8 canais): guitarra na entrada, antes dos blocos (USB 7), e saída principal (USB 1/2). O Chrome só abre dois canais de uma entrada de áudio, então a entrada limpa precisa do `stomp-meter` (abaixo); sem ele, o app mede só a saída, com pico, RMS, pico retido e aviso de clip, de -60 a 0 dBFS como no Helix Native. O navegador pede permissão de microfone e o processamento de voz dele fica desligado. No bloco NAM, o mesmo sinal vira o nível que chega na captura, na escala dela: pico da entrada mais o Input mais a correção, comparado com a faixa em que a captura foi treinada (acima de 0 dBFS ela está fora do que aprendeu).
-- Nomes reais dos modelos e dos parâmetros, com faixa e unidade, lidos do HX Edit instalado na sua máquina (veja abaixo).
-- Salvar na memória da pedaleira (0x47), trocar de snapshot (0x58) e mexer num knob ao vivo (0x1e): mapeados do HX Edit e testados numa HX Stomp.
-- Modo demo, que simula uma pedaleira para testar sem hardware.
+## What it does
 
-O mapa completo dos comandos, tirado do binário do HX Edit 3.82, está em [docs/hx-edit-protocol.md](docs/hx-edit-protocol.md).
+- Lists the presets in the current Setlist and switches presets (`0x14`, librarian `0x01`).
+- Reads the Edit buffer (`0x16`) and shows the chain as a grid, like Cortex Control: blocks with their category icon, Path A and Path B, each with 8 positions and up to 8 blocks in total. Path B leaves and comes back at two points (Split and Join); clicking them, the panel shows where Path B leaves and comes back and the settings of each (balance; level, pan and polarity).
+- Turns blocks on and off, changes parameters and removes blocks; edits go to the Edit buffer (`0x15`) with a 350 ms debounce.
+- Moves blocks by dragging (`0x2b`).
+- Changes a block's model and adds blocks to empty positions, with a model browser by category (`0x28`); turns them on and off live (`0x29`).
+- Footswitches FS1 to FS5: name, LED color, Latching or Momentary, and what each one turns on and off; in the block panel, a selector puts the block's Bypass on a footswitch (`0x21`, `0x38` to `0x3e`).
+- Controllers: each knob has a button to put it under EXP 1 and 2, FS1 to FS5, MIDI CC or Snapshots, with minimum, maximum and CC number (`0x25`, `0x40` to `0x42`). Assignments are read from the preset's own table. Commands are sent one at a time, spaced out: sent in quick succession, they froze the unit in a test.
+- Amp+cab in a single block: the selector creates the amp with the cab HX Edit suggests, and the block panel shows the cab's knobs, changes the cab and removes it. The amp settings survive a cab change (the unit resets them, the app puts them back).
+- Backup of the whole Setlist to a file: each preset as stored on the unit (librarian `0x04`) and the IR list (`0x0d`). Read-only, it changes nothing on the unit.
+- IRs: lists, uploads a `.wav` (converts to 48 kHz and trims to 2048 samples when needed), renames and deletes (librarian `0x09`, `0x0a`, `0x0f`). An upload only finishes when the unit's list shows the new IR.
+- Restores a backup (librarian `0x08`): you choose which presets come back, the app can first download a backup of the current state, and each slot is read back and checked byte by byte.
+- Favorite blocks: in a block's panel, "Save to favorites" stores the model (and the cab, in an amp+cab), the knobs as they are and whether it is on. They stay in this browser; you can export and import them as a file. When you click an empty position, the "★ Favorites" group in the selector inserts the block: the unit creates it with the default values (`0x28`) and the app sends back every knob that differs (`0x1e`). Controller assignments are not included.
+- Global EQ (first page of the global settings): the drawn response curve, on/off, the three bands with frequency, Q and gain, low cut and high cut, and reset to factory default (`0x4c` reads everything at once, `0x19` writes, `0x4d` resets).
+- Global Settings (`0x18`/`0x19`): reads the unit's global settings page by page (Ins/Outs, MIDI/Tempo, Footswitches, EXP Pedals, Preferences, Displays, Variax), with the names from the unit's screen, and writes each change right away, in the type the unit expects. Where the app doesn't know what a number means, it shows the number.
+- Presets in memory, from the list: rename (librarian `0x06`), copy and paste, swap two of them and delete (`0x10`). Each write is read back and checked byte by byte; before overwriting or deleting a preset that has content, the app downloads a backup of it. Deleting doesn't shift the other presets; the deleted one becomes "New Preset", with no document at all on the unit.
+- Snapshots side by side: name, LED, tempo, which blocks are on in each one and the value of the knobs under the Snapshots controller, highlighting what changes. Renames (`0x59`), changes the LED (`0x62`) and copies and pastes the current Snapshot (`0x5a`, `0x5b`; pasting carries the name along).
+- Exports presets as `.hlx`, the HX Edit file: the loaded one (with unsaved edits, if any) or any one from the list, as stored. Includes blocks and knobs, amp+cab, Paths A and B, Snapshots (blocks on and values), footswitches, controllers, tempo and the IR table. Checked against 39 presets that exist in both formats (the HX Edit `.hlx` files and the same presets read from the unit): they come out the same, except for fields that change with the HX Edit version.
+- Imports `.hlx` (⤒ on a preset in the list): the file becomes the unit's document and is written to that slot like a paste, with a backup first and a byte by byte check. On the same 39 presets, the assembled document comes out the same as what HX Edit wrote to the unit (23 byte by byte; the others only differ in the internal numbering of the controllers or were edited afterwards). Anything that doesn't have a verified rule yet (cab on its own, looper, FX loop, dual-DSP preset) is refused, with no guessing.
+- Listens to the notification service: what you change on the unit shows up here.
+- **With HXtra firmware:**
+  - live screen mirror, with the footswitch LEDs (`0x52`, build with `HX_SCREEN_MIRROR=1`);
+  - the unit's footswitches, knobs and buttons are clickable (`0x51`, build with `HX_USB_INPUT=1`).
+  - Snapshots 1 to 6 (HXtra "More snapshots") through MIDI CC 69 on the unit's own USB-MIDI port, via Web MIDI ("4 to 6" button). Tested on an HX Stomp: the unit switches and marks the preset as modified. Over USB it only reports the position within the bank (4 shows up as 1), so the app knows the bank from what it sent itself; a bank change made on the footswitch doesn't show up here.
+  - **NAM A2 Lite:** block 555 shows up with HXtra's ten knobs (Input and Output in dB, Bass, Mid, Mid Freq, Q, Treble, High Cut, Polarity) and a capture selector from the IR list. The panel shows how the capture was made (the `input_level_dbu` and the loudness stored in the `.wav` header) and the correction HXtra applies at the input (the HX Stomp's 11.5 dBu minus the capture's).
+  - **Captures in the IR list:** each slot is read (librarian `0x0b`) and captures get the NAM mark with the calibration. A capture `.wav` is only uploaded as is: the app refuses to convert the rate or trim it, which would ruin the weights.
+  - **Uploads `.nam` directly:** the button in the IRs tab accepts the `.nam` and converts it with HXtra's own converter (`src/lib/vendor/nam2ir-core.js`). Checked: the four captures on the test unit, converted here, have the same MD5 as the slots where they are stored. Before uploading, the app shows the gear, who captured it, the calibration and the loudness, and warns if the same samples are already in a slot.
+  - **`.hlx`:** the NAM block is exported as the Xenomorph Fuzz Mono, with its values, the way HXtra does it so HX Edit keeps the block. HXtra's extra knobs are exported when the block stores them; when importing a file without them, they get the default (meter off, gate off).
+  - **Metronome** (model 181), the compression meter knobs on the six compressors, the gate on the FX Loop and Return blocks and the Input Sidechain on the Noise Gate, with the names in teal, as on the unit.
+  - **HXtra Global Settings** (IDs 204 to 229): BPM, Breathing Line, Tuner, FS1 to FS5 Hold, FS6 to FS10 Function, Tap LED, preset colors, Path A Out and DSP usage. Read-only: the firmware refuses to write them over USB (tested).
+  - **Real names** of the models (Deez One Mod becomes Boss DS-1 Mod), an option in the ⋯ menu, with HXtra's table.
+  The app detects on its own whether these commands exist; on stock firmware these panels disappear. HXtra is recognized by its response to setting 204, which stock firmware refuses.
+- **Level meter** from the HX Stomp's USB audio (it shows up on the computer as an 8-channel interface): guitar at the input, before the blocks (USB 7), and main output (USB 1/2). Chrome only opens two channels of an audio input, so the clean input needs `stomp-meter` (below); without it, the app only meters the output, with peak, RMS, peak hold and clip warning, from -60 to 0 dBFS as in Helix Native. The browser asks for microphone permission and its voice processing is turned off. On the NAM block, the same signal becomes the level that reaches the capture, on its scale: input peak plus Input plus the correction, compared with the range the capture was trained on (above 0 dBFS it is outside what it learned).
+- Real names of the models and parameters, with range and unit, read from the HX Edit installed on your machine (see below).
+- Save to the unit's memory (0x47), switch Snapshots (0x58) and move a knob live (0x1e): mapped from HX Edit and tested on an HX Stomp.
+- Interface in English and Portuguese, following the browser's language, with a switch in the ⋯ menu.
+- Demo mode, which simulates a unit so you can test without hardware.
 
-## O que não faz (ainda)
+The full map of the commands, taken from the HX Edit 3.82 binary, is in [docs/hx-edit-protocol.md](docs/hx-edit-protocol.md).
 
-- Knobs inteiros e liga/desliga ainda não foram testados no 0x1e; por enquanto vão pelo edit buffer inteiro.
+## What it doesn't do (yet)
 
-## Medidor da entrada (stomp-meter)
+- Integer knobs and on/off haven't been tested on 0x1e yet; for now they go through the whole Edit buffer.
 
-Um programinha para macOS, em `helper/stomp-meter`, abre os 8 canais da HX Stomp pelo Core Audio e manda o pico e o RMS de cada um, umas 10 vezes por segundo, para o app por um WebSocket em `127.0.0.1:7425`. Só esses números saem dele: nada é gravado. Só aceita páginas do próprio computador (localhost) e o app publicado (`https://stomp-desk.vercel.app`); outra origem só com `--allow-origin`.
+## Input meter (stomp-meter)
+
+A small macOS program, in `helper/stomp-meter`, opens the HX Stomp's 8 channels through Core Audio and sends the peak and RMS of each one, about 10 times per second, to the app over a WebSocket on `127.0.0.1:7425`. Only those numbers leave it: nothing is recorded. It only accepts pages from the computer itself (localhost) and the published app (`https://stomp-desk.vercel.app`); any other origin only with `--allow-origin`.
 
 ```bash
 npm run meter
 ```
 
-Compila com o `swiftc` das Command Line Tools e roda. Na primeira vez o macOS pede acesso ao microfone para o Terminal. Com ele rodando, o botão Medidor do app usa os 8 canais; se ele fecha, o app volta para o que o Chrome abre. Ele espera a pedaleira aparecer e reabre sozinho se ela for desligada e religada.
+It compiles with the `swiftc` from the Command Line Tools and runs. The first time, macOS asks for microphone access for Terminal. While it runs, the app's Meter button uses the 8 channels; if it closes, the app goes back to what Chrome opens. It waits for the unit to show up and reopens on its own if the unit is turned off and on again.
 
-- `helper/stomp-meter/stomp-meter --list` lista as entradas de áudio.
-- `--device "nome"` escolhe outra entrada (para testar sem a pedaleira, por exemplo o microfone do Mac).
-- `--demo` não abre áudio: inventa 8 canais, com uma palhetada a cada 2 s no canal 7 e a saída em 1/2.
+- `helper/stomp-meter/stomp-meter --list` lists the audio inputs.
+- `--device "name"` picks another input (to test without the unit, for example the Mac's microphone).
+- `--demo` doesn't open audio: it makes up 8 channels, with a pick attack every 2 s on channel 7 and the output on 1/2.
 
-## Catálogo de modelos
+## Model catalog
 
-Os nomes e definições são dados da Line 6 e **não vêm neste repositório**. O app lê do HX Edit instalado:
+The names and definitions are Line 6 data and **are not in this repository**. The app reads them from the installed HX Edit:
 
-- Rodando local: `node scripts/import-catalog.mjs` gera `public/catalog.local.json` (no `.gitignore`), e o app carrega sozinho.
-- Ou, na tela do editor, "Carregar do HX Edit…" e escolha a pasta `HX Edit.app/Contents/Resources`.
+- Running locally: `node scripts/import-catalog.mjs` generates `public/catalog.local.json` (in `.gitignore`), and the app loads it on its own.
+- Or, on the editor screen, "Load from HX Edit…" and pick the `HX Edit.app/Contents/Resources` folder.
 
-## Aba em segundo plano
+## Background tab
 
-O heartbeat que mantém a conexão (a pedaleira derruba o stream depois de uns 4 s sem ele) vem de um worker, porque o Chrome segura os timers de uma aba escondida. Teste em 2026-12-01, HX Stomp conectada, aba escondida por 400 s: o maior intervalo do heartbeat foi 260 ms e a conexão continuou de pé. No mesmo teste, um timer comum da página foi atrasado para 1 vez por segundo (o mínimo do Chrome para abas escondidas), mas não chegou ao limite de 1 vez por minuto que o Chrome aplica depois de 5 minutos. Ou seja: o teste prova que a conexão aguenta, não que o worker tenha sido indispensável nesse caso.
+The heartbeat that keeps the connection alive (the unit drops the stream after about 4 s without it) comes from a worker, because Chrome throttles the timers of a hidden tab. Test on 2026-12-01, HX Stomp connected, tab hidden for 400 s: the largest heartbeat interval was 260 ms and the connection stayed up. In the same test, a regular page timer was slowed to once per second (Chrome's minimum for hidden tabs), but didn't reach the once-per-minute limit Chrome applies after 5 minutes. In other words: the test proves the connection holds, not that the worker was essential in this case.
 
-## Rodar
+## Running
 
 ```bash
 npm install
@@ -79,38 +84,38 @@ npm run dev     # http://localhost:5199
 npm test
 ```
 
-Use Chrome ou Edge no desktop (WebUSB). Feche o HX Edit antes de conectar: só um programa por vez segura a interface USB. WebUSB só funciona em `localhost` ou HTTPS.
+Use Chrome or Edge on desktop (WebUSB). Close HX Edit before connecting: only one program at a time can hold the USB interface. WebUSB only works on `localhost` or HTTPS.
 
-## Publicar (Vercel)
+## Publishing (Vercel)
 
-O app é estático: o Vercel builda a partir do repositório com o `vercel.json` (Vite, `npm ci`, `npm run build`, saída em `dist`). WebUSB pede HTTPS, que o Vercel já dá.
+The app is static: Vercel builds from the repository with `vercel.json` (Vite, `npm ci`, `npm run build`, output in `dist`). WebUSB requires HTTPS, which Vercel already provides.
 
-O `public/catalog.local.json` é dado da Line 6 e **não pode ir para o site**. Ele está no `.gitignore` e no `.vercelignore`, e o build o apaga de `dist` mesmo quando ele existe na pasta (plugin `drop-local-catalog` no `vite.config.ts`). No site publicado, cada pessoa carrega o catálogo do próprio HX Edit pelo "Carregar do HX Edit…".
+`public/catalog.local.json` is Line 6 data and **must not go to the site**. It is in `.gitignore` and `.vercelignore`, and the build deletes it from `dist` even when it exists in the folder (the `drop-local-catalog` plugin in `vite.config.ts`). On the published site, each person loads the catalog from their own HX Edit through "Load from HX Edit…".
 
-Se o endereço publicado mudar, atualize `publishedOrigins` em `helper/stomp-meter/main.swift`.
+If the published address changes, update `publishedOrigins` in `helper/stomp-meter/main.swift`.
 
-## Estrutura
+## Structure
 
-| Arquivo | Papel |
+| File | Role |
 |---|---|
-| `src/lib/usb.ts` | transporte WebUSB: cabeçalhos, streams com seq/janela/heartbeat, roteamento entre streams |
-| `src/lib/device.ts` | serviços editor/librarian/notify, requisições MessagePack, detecção de recursos HXtra |
-| `src/lib/msgpack.ts` | codec que preserva chaves inteiras, str vs bin e float32 |
-| `src/lib/preset.ts` | blob `l6-helix`: tabela de offsets, seções copiadas byte a byte quando não mudam |
-| `src/lib/mirror.ts` | decodificação dos frames RLE (RGB565, coluna a coluna, de baixo para cima) |
-| `src/lib/input.ts` | eventos de UI de 8 bytes para footswitches, knobs e botões |
-| `src/lib/demo.ts` | pedaleira simulada |
+| `src/lib/usb.ts` | WebUSB transport: headers, streams with seq/window/heartbeat, routing between streams |
+| `src/lib/device.ts` | editor/librarian/notify services, MessagePack requests, HXtra feature detection |
+| `src/lib/msgpack.ts` | codec that preserves integer keys, str vs bin and float32 |
+| `src/lib/preset.ts` | `l6-helix` blob: offset table, sections copied byte by byte when unchanged |
+| `src/lib/mirror.ts` | decoding of the RLE frames (RGB565, column by column, bottom to top) |
+| `src/lib/input.ts` | 8-byte UI events for footswitches, knobs and buttons |
+| `src/lib/demo.ts` | simulated unit |
 
-## Testes
+## Tests
 
 ```bash
 npm test
 ```
 
-Roda sem pedaleira: uma HX Stomp falsa no nível da USB ([src/lib/__tests__/fakeUnit.ts](src/lib/__tests__/fakeUnit.ts)) fala o mesmo transporte da de verdade e responde cada comando como a pedaleira respondeu nos testes, recusando o que ela recusa. Os testes cobrem o serviço inteiro (conexão, presets, blocos e knobs, biblioteca e IRs, footswitches, controladores, globais, presets na memória, snapshots) e a própria bateria abaixo.
+Runs without a unit: a fake HX Stomp at the USB level ([src/lib/__tests__/fakeUnit.ts](src/lib/__tests__/fakeUnit.ts)) speaks the same transport as the real one and answers each command the way the unit answered in the tests, refusing what it refuses. The tests cover the whole service (connection, presets, blocks and knobs, library and IRs, footswitches, controllers, global settings, presets in memory, Snapshots) and the on-unit test suite below.
 
-Na pedaleira, o botão **Testes** roda uma bateria no aparelho conectado ([src/lib/hwtest.ts](src/lib/hwtest.ts)). As leituras não mudam nada. Os testes de gravação são opcionais e só usam as áreas de teste: o preset 16 (no edit buffer, descartado no fim), o preset 126 (gravado com os próprios bytes e conferido byte a byte) e o primeiro slot de IR vazio a partir do 101. Só rodam se essas áreas estiverem vazias e se nada estiver por salvar; no fim, a pedaleira volta ao preset em que estava. Na HX Stomp com HXtra (2026-12-02): 20 de 20, com os testes de presets na memória e de snapshots.
+On the unit, the **Hardware tests** item runs a suite on the connected device ([src/lib/hwtest.ts](src/lib/hwtest.ts)). The reads change nothing. The write tests are optional and only use the test areas: preset 16 (in the Edit buffer, discarded at the end), preset 126 (written with its own bytes and checked byte by byte) and the first empty IR slot from 101 on. They only run if those areas are empty and nothing is unsaved; at the end, the unit goes back to the preset it was on. On the HX Stomp with HXtra (2026-12-02): 20 of 20, with the presets-in-memory and Snapshots tests.
 
-## Licença
+## License
 
-GPL-3.0 (veja [LICENSE](LICENSE)), a mesma do HXtra, de onde vem parte do protocolo. Não usa código da Line 6; o catálogo de modelos é lido do HX Edit instalado na sua máquina e não vai no repositório.
+GPL-3.0 (see [LICENSE](LICENSE)), the same as HXtra, where part of the protocol comes from. It uses no Line 6 code; the model catalog is read from the HX Edit installed on your machine and is not in the repository.

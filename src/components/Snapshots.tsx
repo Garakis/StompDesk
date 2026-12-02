@@ -4,6 +4,7 @@ import type { ModelDef } from '../lib/catalog'
 import { formatValue } from '../lib/catalog'
 import { F32, F64, type MP } from '../lib/msgpack'
 import { readBlocks, readControllers, readSnapshots, SRC_SNAPSHOTS, type Preset } from '../lib/preset'
+import { tr } from '../i18n'
 
 const SWATCH = ['transparent', '#f2f2f2', '#ff3b30', '#ff7a1a', '#ffb05c', '#ffd60a', '#34c759', '#2ed6c8', '#2f7bff', '#9b5cff', '#ff5ca8', '#333']
 
@@ -36,9 +37,9 @@ export function Snapshots({ preset, current, busy, model, label, onRecall, onRen
         <h2>Snapshots</h2>
         <div className="spacer" />
         <button className="ghost small" disabled={busy} onClick={() => { onCopy(); setCopied(true) }}
-          title="Copia o snapshot atual (como no menu Snapshots do HX Edit)">Copiar o {current + 1}</button>
+          title={tr('Copia o snapshot atual (como no menu Snapshots do HX Edit)', 'Copies the current snapshot (as in HX Edit\'s Snapshots menu)')}>{tr(`Copiar o ${current + 1}`, `Copy ${current + 1}`)}</button>
         <button className="ghost small" disabled={busy || !copied} onClick={onPaste}
-          title="Cola o snapshot copiado por cima do atual">Colar no {current + 1}</button>
+          title={tr('Cola o snapshot copiado por cima do atual', 'Pastes the copied snapshot over the current one')}>{tr(`Colar no ${current + 1}`, `Paste to ${current + 1}`)}</button>
       </div>
       <table className="snap-table">
         <thead>
@@ -53,7 +54,7 @@ export function Snapshots({ preset, current, busy, model, label, onRecall, onRen
         </thead>
         <tbody>
           <tr>
-            <td className="muted small">Nome</td>
+            <td className="muted small">{tr('Nome', 'Name')}</td>
             {snaps.map((s, i) => (
               <td key={i}>
                 <input className="snap-name" maxLength={16} value={names[i] ?? ''} disabled={busy}
@@ -83,7 +84,7 @@ export function Snapshots({ preset, current, busy, model, label, onRecall, onRen
             return (
               <tr key={'b' + b.index} className={differs(vals) ? 'changes' : ''}>
                 <td className="small">{label(b.modelId)}</td>
-                {vals.map((v, i) => <td key={i} className="small">{v === null ? '-' : <span className={'onoff' + (v ? ' on' : '')}>{v ? 'Ligado' : 'Desligado'}</span>}</td>)}
+                {vals.map((v, i) => <td key={i} className="small">{v === null ? '-' : <span className={'onoff' + (v ? ' on' : '')}>{v ? tr('Ligado', 'On') : tr('Desligado', 'Off')}</span>}</td>)}
               </tr>
             )
           })}
@@ -93,7 +94,7 @@ export function Snapshots({ preset, current, busy, model, label, onRecall, onRen
             const vals = snaps.map(s => s.values.get(c.slot))
             return (
               <tr key={'c' + c.slot} className="changes">
-                <td className="small">{label(c.sub ? blk?.cabId : blk?.modelId)}: {def?.name ?? `parâmetro ${c.param + 1}`}</td>
+                <td className="small">{label(c.sub ? blk?.cabId : blk?.modelId)}: {def?.name ?? tr(`parâmetro ${c.param + 1}`, `parameter ${c.param + 1}`)}</td>
                 {vals.map((v, i) => <td key={i} className="small">{v === undefined || v === null ? '-' : Number.isNaN(numOf(v)) ? String(v) : formatValue(def, numOf(v))}</td>)}
               </tr>
             )
@@ -101,8 +102,10 @@ export function Snapshots({ preset, current, busy, model, label, onRecall, onRen
         </tbody>
       </table>
       <p className="muted small">
-        Em destaque, o que muda de um snapshot para outro. Para mudar um valor, escolha o snapshot e mexa no knob: a pedaleira guarda
-        nele. Para um knob mudar por snapshot, ponha-o no controlador "Snapshots" (botão ao lado do knob).
+        {tr('Em destaque, o que muda de um snapshot para outro. Para mudar um valor, escolha o snapshot e mexa no knob: a pedaleira guarda '
+          + 'nele. Para um knob mudar por snapshot, ponha-o no controlador "Snapshots" (botão ao lado do knob).',
+        'Highlighted: what changes from one snapshot to another. To change a value, choose the snapshot and turn the knob: the unit stores it '
+          + 'in that snapshot. To make a knob change per snapshot, assign it to the "Snapshots" controller (the button next to the knob).')}
       </p>
     </div>
   )

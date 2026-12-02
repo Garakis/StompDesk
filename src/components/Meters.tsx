@@ -1,6 +1,7 @@
 import { Icon } from '../ui/Icon'
 import { channelMap, resetClips, startMeter, stopMeter, useMeter, type ChannelLevel } from '../lib/meter'
 import { atCapture, captureTrim, ZONES, zoneOf, type Capture } from '../lib/hxtra'
+import { tr } from '../i18n'
 
 const LO = -60          // the bars' scale, dBFS, as Helix Native's meters
 
@@ -8,7 +9,7 @@ const pos = (db: number, lo = LO, hi = 0) => Math.max(0, Math.min(100, ((db - lo
 const fmt = (db: number) => (db <= -89 ? '-inf' : db.toFixed(1))
 const SILENT_CH: ChannelLevel = { peak: -90, rms: -90, hold: -90, clip: false }
 const chan = (ch: ChannelLevel[], i: number) => ch[i] ?? SILENT_CH
-const HELPER_HINT = 'Para ver a guitarra limpa (canal 7), rode o stomp-meter no Terminal: npm run meter'
+const helperHint = () => tr('Para ver a guitarra limpa (canal 7), rode o stomp-meter no Terminal: npm run meter', 'To see the dry guitar (channel 7), run stomp-meter in the Terminal: npm run meter')
 
 /** One horizontal bar: the RMS body, the peak in front, the held peak as a line. */
 function Bar({ c }: { c: ChannelLevel }) {
@@ -29,7 +30,7 @@ function Pair({ label, ch, title }: { label: string; ch: ChannelLevel[]; title: 
       <span className="lvl-label">{label}</span>
       <div className="lvl-bars">{ch.map((c, i) => <Bar key={i} c={c} />)}</div>
       <span className="lvl-num">{fmt(hold)}</span>
-      <button className={'lvl-clip' + (clip ? ' on' : '')} onClick={resetClips} title={clip ? 'Chegou a 0 dBFS. Clique para apagar.' : 'Sem clip'} />
+      <button className={'lvl-clip' + (clip ? ' on' : '')} onClick={resetClips} title={clip ? tr('Chegou a 0 dBFS. Clique para apagar.', 'Hit 0 dBFS. Click to clear.') : tr('Sem clip', 'No clip')} />
     </div>
   )
 }
@@ -40,8 +41,8 @@ export function MeterStrip() {
   if (m.status === 'waiting') {
     return (
       <div className="meter-strip">
-        <span className="muted small" title="O stomp-meter está rodando e liga sozinho quando a HX Stomp aparecer">Esperando a HX Stomp…</span>
-        <button className="icon-btn" onClick={stopMeter} title="Desligar o medidor"><Icon name="x" /></button>
+        <span className="muted small" title={tr('O stomp-meter está rodando e liga sozinho quando a HX Stomp aparecer', 'stomp-meter is running and starts on its own when the HX Stomp shows up')}>{tr('Esperando a HX Stomp…', 'Waiting for the HX Stomp…')}</span>
+        <button className="icon-btn" onClick={stopMeter} title={tr('Desligar o medidor', 'Turn off the meter')}><Icon name="x" /></button>
       </div>
     )
   }
@@ -49,8 +50,8 @@ export function MeterStrip() {
     return (
       <button className={'btn ghost small meter-toggle' + (m.status === 'error' ? ' err' : '')}
         onClick={() => startMeter()} disabled={m.status === 'starting'}
-        title={m.error ?? `Medir a entrada e a saída pelo áudio USB da HX Stomp. ${HELPER_HINT}; sem ele, o Chrome mede só a saída.`}>
-        <Icon name="wave" />{m.status === 'starting' ? 'Abrindo áudio…' : m.status === 'error' ? 'Medidor: erro' : 'Medidor'}
+        title={m.error ?? tr(`Medir a entrada e a saída pelo áudio USB da HX Stomp. ${helperHint()}; sem ele, o Chrome mede só a saída.`, `Meter the input and output through the HX Stomp's USB audio. ${helperHint()}; without it, Chrome only meters the output.`)}>
+        <Icon name="wave" />{m.status === 'starting' ? tr('Abrindo áudio…', 'Opening audio…') : m.status === 'error' ? tr('Medidor: erro', 'Meter: error') : tr('Medidor', 'Meter')}
       </button>
     )
   }
@@ -58,10 +59,10 @@ export function MeterStrip() {
   return (
     <div className="meter-strip">
       {map.dry
-        ? <Pair label="IN" ch={map.dry.map(i => chan(m.ch, i))} title={`Guitarra na entrada, antes de qualquer bloco (USB 7), pelo stomp-meter`} />
-        : <span className="muted small lvl-na" title={`O Chrome entrega só ${m.channels} canais da HX Stomp (a saída 1/2). ${HELPER_HINT}`}>IN indisponível</span>}
-      <Pair label="OUT" ch={map.out.map(i => chan(m.ch, i))} title={`Saída principal, USB 1/2${m.source === 'helper' ? ', pelo stomp-meter' : ', pelo Chrome'}`} />
-      <button className="icon-btn" onClick={stopMeter} title="Desligar o medidor"><Icon name="x" /></button>
+        ? <Pair label="IN" ch={map.dry.map(i => chan(m.ch, i))} title={tr('Guitarra na entrada, antes de qualquer bloco (USB 7), pelo stomp-meter', 'Guitar at the input, before any block (USB 7), via stomp-meter')} />
+        : <span className="muted small lvl-na" title={tr(`O Chrome entrega só ${m.channels} canais da HX Stomp (a saída 1/2). ${helperHint()}`, `Chrome only provides ${m.channels} channels from the HX Stomp (output 1/2). ${helperHint()}`)}>{tr('IN indisponível', 'IN unavailable')}</span>}
+      <Pair label="OUT" ch={map.out.map(i => chan(m.ch, i))} title={tr(`Saída principal, USB 1/2${m.source === 'helper' ? ', pelo stomp-meter' : ', pelo Chrome'}`, `Main output, USB 1/2${m.source === 'helper' ? ', via stomp-meter' : ', via Chrome'}`)} />
+      <button className="icon-btn" onClick={stopMeter} title={tr('Desligar o medidor', 'Turn off the meter')}><Icon name="x" /></button>
     </div>
   )
 }
@@ -90,23 +91,23 @@ export function CaptureMeter({ capture, inputDb, before }: { capture?: Capture; 
       </div>
       <div className="cap-read">
         {m.status === 'waiting' || m.status === 'starting' ? (
-          <span className="muted">{m.status === 'waiting' ? 'O stomp-meter está esperando a HX Stomp aparecer.' : 'Abrindo o áudio…'}</span>
+          <span className="muted">{m.status === 'waiting' ? tr('O stomp-meter está esperando a HX Stomp aparecer.', 'stomp-meter is waiting for the HX Stomp to show up.') : tr('Abrindo o áudio…', 'Opening audio…')}</span>
         ) : m.status !== 'on' ? (
-          <button className="btn small" onClick={() => startMeter()}><Icon name="wave" />Ligar o medidor</button>
+          <button className="btn small" onClick={() => startMeter()}><Icon name="wave" />{tr('Ligar o medidor', 'Turn on the meter')}</button>
         ) : at === null ? (
-          <span className="muted">{map.dry ? 'Toque a guitarra para medir.' : `O Chrome entrega só os canais 1/2 da HX Stomp (a saída). A guitarra limpa vem no canal 7: para medir o que chega na captura, rode o stomp-meter no Terminal (npm run meter) e ligue o medidor de novo.`}</span>
+          <span className="muted">{map.dry ? tr('Toque a guitarra para medir.', 'Play the guitar to measure.') : tr('O Chrome entrega só os canais 1/2 da HX Stomp (a saída). A guitarra limpa vem no canal 7: para medir o que chega na captura, rode o stomp-meter no Terminal (npm run meter) e ligue o medidor de novo.', 'Chrome only provides channels 1/2 from the HX Stomp (the output). The dry guitar comes on channel 7: to measure what reaches the capture, run stomp-meter in the Terminal (npm run meter) and turn the meter on again.')}</span>
         ) : (
           <span className={'cap-verdict ' + zone}>
-            Pico na captura: <b>{fmt(at)} dBFS</b>, {ZONES.find(z => z.zone === zone)!.label}
+            {tr('Pico na captura:', 'Peak at the capture:')} <b>{fmt(at)} dBFS</b>, {ZONES.find(z => z.zone === zone)!.label}
           </span>
         )}
         <span className="muted small">
-          Entrada {dry !== null ? `${fmt(dry)} dBFS` : '?'} {inputDb >= 0 ? '+' : ''}{inputDb.toFixed(1)} dB do Input
-          {capture?.inputDbu !== undefined ? ` ${trim >= 0 ? '+' : ''}${trim.toFixed(1)} dB da calibração` : ''}
+          {tr('Entrada', 'Input')} {dry !== null ? `${fmt(dry)} dBFS` : '?'} {inputDb >= 0 ? '+' : ''}{inputDb.toFixed(1)} {tr('dB do Input', 'dB from Input')}
+          {capture?.inputDbu !== undefined ? ` ${trim >= 0 ? '+' : ''}${trim.toFixed(1)} ${tr('dB da calibração', 'dB from calibration')}` : ''}
         </span>
       </div>
       {before.length > 0 && (
-        <p className="muted small cap-warn"><Icon name="info" size={13} />Antes deste bloco estão ligados {before.join(', ')}: eles mudam o nível que chega, e o medidor só vê a entrada.</p>
+        <p className="muted small cap-warn"><Icon name="info" size={13} />{tr(`Antes deste bloco estão ligados ${before.join(', ')}: eles mudam o nível que chega, e o medidor só vê a entrada.`, `Turned on before this block: ${before.join(', ')}. They change the level that arrives, and the meter only sees the input.`)}</p>
       )}
     </div>
   )

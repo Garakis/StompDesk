@@ -1,5 +1,7 @@
 // WAV files to HX Stomp IRs: the unit keeps 48 kHz mono float samples, at most 2048 of them.
 
+import { tr } from '../i18n'
+
 export const IR_RATE = 48000
 export const IR_MAX = 2048
 
@@ -9,7 +11,7 @@ export interface Wav { rate: number; channels: number; frames: number; first: Fl
 export function parseWav(buf: ArrayBuffer): Wav {
   const v = new DataView(buf)
   const tag = (o: number) => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3))
-  if (buf.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('não é um arquivo WAV')
+  if (buf.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error(tr('não é um arquivo WAV', 'not a WAV file'))
   let fmt: { format: number; channels: number; rate: number; bits: number } | null = null
   let data: { at: number; len: number } | null = null
   for (let o = 12; o + 8 <= buf.byteLength;) {
@@ -23,11 +25,11 @@ export function parseWav(buf: ArrayBuffer): Wav {
     }
     o += 8 + len + (len & 1)
   }
-  if (!fmt || !data) throw new Error('WAV sem os blocos fmt e data')
+  if (!fmt || !data) throw new Error(tr('WAV sem os blocos fmt e data', 'WAV without the fmt and data chunks'))
   const { format, channels, rate, bits } = fmt
   const bytes = bits / 8
-  if (!channels || ![8, 16, 24, 32, 64].includes(bits)) throw new Error(`formato WAV não suportado (${bits} bits)`)
-  if (format !== 1 && format !== 3) throw new Error('formato WAV não suportado (só PCM ou float)')
+  if (!channels || ![8, 16, 24, 32, 64].includes(bits)) throw new Error(tr(`formato WAV não suportado (${bits} bits)`, `unsupported WAV format (${bits} bits)`))
+  if (format !== 1 && format !== 3) throw new Error(tr('formato WAV não suportado (só PCM ou float)', 'unsupported WAV format (PCM or float only)'))
   const frames = Math.floor(data.len / (bytes * channels))
   const first = new Float32Array(frames)
   for (let i = 0; i < frames; i++) {

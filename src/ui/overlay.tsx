@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Icon'
+import { tr } from '../i18n'
 
 export type MenuItem =
   | { label: string; icon?: IconName; hint?: string; onSelect: () => void; disabled?: boolean; danger?: boolean }
@@ -45,7 +46,7 @@ export function contextMenu(e: React.MouseEvent, items: MenuItem[], owner?: stri
 
 export const ask = {
   confirm: (o: { title: string; body?: React.ReactNode; confirm?: string; danger?: boolean }) =>
-    new Promise<boolean>(resolve => set({ dialog: { kind: 'confirm', confirm: o.confirm ?? 'Continuar', ...o, resolve: v => resolve(!!v) } })),
+    new Promise<boolean>(resolve => set({ dialog: { kind: 'confirm', confirm: o.confirm ?? tr('Continuar', 'Continue'), ...o, resolve: v => resolve(!!v) } })),
   prompt: (o: { title: string; body?: React.ReactNode; value?: string; confirm?: string; maxLength?: number; placeholder?: string }) =>
     new Promise<string | null>(resolve => set({ dialog: { kind: 'prompt', confirm: o.confirm ?? 'OK', ...o, resolve: v => resolve(v as string | null) } })),
 }
@@ -58,7 +59,7 @@ export function toast(text: string, kind: Toast['kind'] = 'ok') {
 }
 function dismiss(id: number) { set({ toasts: state.toasts.filter(t => t.id !== id) }) }
 
-export function MenuButton({ items, title = 'Mais opções', owner, className, icon = 'more', label }: {
+export function MenuButton({ items, title = tr('Mais opções', 'More options'), owner, className, icon = 'more', label }: {
   items: () => MenuItem[]; title?: string; owner: string; className?: string; icon?: IconName; label?: string
 }) {
   const open = useMenuOwner() === owner
@@ -164,7 +165,7 @@ function DialogView({ d }: { d: Dialog }) {
             onFocus={e => e.target.select()} onChange={e => setValue(e.target.value)} />
         )}
         <div className="dialog-actions">
-          <button type="button" className="btn" onClick={() => done(d.kind === 'prompt' ? null : false)}>Cancelar</button>
+          <button type="button" className="btn" onClick={() => done(d.kind === 'prompt' ? null : false)}>{tr('Cancelar', 'Cancel')}</button>
           <button type="submit" className={'btn ' + (d.danger ? 'danger-solid' : 'primary')} autoFocus={d.kind === 'confirm'}
             disabled={d.kind === 'prompt' && !value.trim()}>{d.confirm}</button>
         </div>

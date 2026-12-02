@@ -7,6 +7,7 @@
 
 import { decode, encode, type MP } from './msgpack'
 import type { Block } from './preset'
+import { tr } from '../i18n'
 
 export interface Favorite {
   id: string
@@ -32,10 +33,10 @@ export function unpackValues(s: string | undefined): MP[] {
 }
 
 export function favoriteFrom(block: Block, name: string): Favorite {
-  if (block.empty || block.modelId === undefined) throw new Error('slot vazio')
+  if (block.empty || block.modelId === undefined) throw new Error(tr('slot vazio', 'empty slot'))
   return {
     id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim().slice(0, 40) || 'Favorito',
+    name: name.trim().slice(0, 40) || tr('Favorito', 'Favorite'),
     model: block.modelId,
     cab: block.paired ? block.cabId : undefined,
     params: packValues(block.params),
@@ -64,7 +65,7 @@ export function exportFavorites(list: Favorite[]) {
   const blob = new Blob([JSON.stringify({ app: 'StompDesk', kind: 'favorites', version: 1, favorites: list }, null, 1)], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `stompdesk-favoritos-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = `stompdesk-${tr('favoritos', 'favorites')}-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
@@ -74,7 +75,7 @@ export async function importFavorites(file: File, current: Favorite[]): Promise<
   const v = JSON.parse(await file.text())
   const incoming: unknown[] = Array.isArray(v?.favorites) ? v.favorites : []
   const ok = incoming.filter(valid)
-  if (!ok.length) throw new Error('Esse arquivo não tem favoritos do StompDesk.')
+  if (!ok.length) throw new Error(tr('Esse arquivo não tem favoritos do StompDesk.', 'This file has no StompDesk favorites.'))
   ok.forEach(f => unpackValues(f.params))   // throws on a broken one
   const have = new Set(current.map(f => f.id))
   return [...current, ...ok.filter(f => !have.has(f.id))]

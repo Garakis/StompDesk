@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { HxDevice } from '../lib/device'
 import { Controls, type Control } from '../lib/input'
+import { tr } from '../i18n'
 
 type Led = { rgb: string; mode: number }
 
@@ -22,9 +23,9 @@ export function Remote({ dev, xl, leds }: { dev: HxDevice; xl: boolean; leds: Le
       <div className="knobs">
         {([1, 2, 3, 4, 5] as const).map(k => (
           <div key={k} className="knob">
-            <button className="round" title="girar anti-horário" onClick={run(`k${k}-`, () => c.turn(k, -1))}>−</button>
-            <button className="knob-cap" title="apertar o knob" onClick={run(`k${k}`, () => c.press(`knob${k}` as Control))}>{k}</button>
-            <button className="round" title="girar horário" onClick={run(`k${k}+`, () => c.turn(k, 1))}>+</button>
+            <button className="round" title={tr('girar anti-horário', 'turn counterclockwise')} onClick={run(`k${k}-`, () => c.turn(k, -1))}>−</button>
+            <button className="knob-cap" title={tr('apertar o knob', 'press the knob')} onClick={run(`k${k}`, () => c.press(`knob${k}` as Control))}>{k}</button>
+            <button className="round" title={tr('girar horário', 'turn clockwise')} onClick={run(`k${k}+`, () => c.turn(k, 1))}>+</button>
           </div>
         ))}
       </div>
@@ -51,9 +52,9 @@ export function Remote({ dev, xl, leds }: { dev: HxDevice; xl: boolean; leds: Le
           )
         })}
       </div>
-      <p className="hint">Clique = toque. Botão direito = segurar (1,5 s).</p>
+      <p className="hint">{tr('Clique = toque. Botão direito = segurar (1,5 s).', 'Click = press. Right-click = hold (1.5 s).')}</p>
       <button className="ghost small" onClick={run('save', () => c.press('view', 'action'))}>
-        Abrir a tela de salvar na pedaleira (View + Action)
+        {tr('Abrir a tela de salvar na pedaleira (View + Action)', 'Open the save screen on the unit (View + Action)')}
       </button>
       {err && <p className="err">{err}</p>}
     </div>
