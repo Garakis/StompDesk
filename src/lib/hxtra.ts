@@ -8,8 +8,8 @@
 //            a noise gate (three knobs), the Noise Gate an Input Sidechain switch: each after the
 //            model's own values.
 //   Settings virtual Global Settings 204..229 (0xcc..0xe5), read with 0x18 like any other (checked on
-//            the unit: a stock unit answers -3). A write through 0x19 was not tried: they are shown
-//            read-only until it is.
+//            the unit: a stock unit answers -3). Writes are refused on the unit (2026-12-02): 0x19 on a
+//            virtual ID answers -3 and on its container (109) -21, nothing changes. So they are read-only.
 //   Captures a NAM capture is a User IR whose first samples are a header (nam_lite.ir_samples):
 //            0.5, -0.5, 3.0, 2^e, 1871/1024, input level word, loudness word, 0.
 

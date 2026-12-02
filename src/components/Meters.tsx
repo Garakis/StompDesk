@@ -48,7 +48,7 @@ export function MeterStrip() {
     <div className="meter-strip">
       {map.dry
         ? <Pair label="IN" ch={map.dry.map(i => m.ch[i])} title="Guitarra na entrada, antes de qualquer bloco (USB 7)" />
-        : <span className="muted small" title={`O navegador entregou ${m.channels} canais: a entrada limpa vem no 7`}>IN ?</span>}
+        : <span className="muted small lvl-na" title={`O Chrome entrega só ${m.channels} canais da HX Stomp (a saída 1/2); a guitarra limpa vem no canal 7 e não chega ao navegador`}>IN indisponível</span>}
       <Pair label="OUT" ch={map.out.map(i => m.ch[i])} title="Saída principal, como vai para o USB 1/2" />
       <button className="icon-btn" onClick={stopMeter} title="Desligar o medidor"><Icon name="x" /></button>
     </div>
@@ -81,7 +81,7 @@ export function CaptureMeter({ capture, inputDb, before }: { capture?: Capture; 
         {m.status !== 'on' ? (
           <button className="btn small" onClick={() => startMeter()}><Icon name="wave" />Ligar o medidor</button>
         ) : at === null ? (
-          <span className="muted">{map.dry ? 'Toque a guitarra para medir.' : `O navegador entregou só ${m.channels} canais; a entrada limpa vem no 7.`}</span>
+          <span className="muted">{map.dry ? 'Toque a guitarra para medir.' : `O Chrome entrega só os canais 1/2 da HX Stomp (a saída). A guitarra limpa vem no canal 7, que ele não abre: sem ela não dá para medir o que chega na captura.`}</span>
         ) : (
           <span className={'cap-verdict ' + zone}>
             Pico na captura: <b>{fmt(at)} dBFS</b>, {ZONES.find(z => z.zone === zone)!.label}

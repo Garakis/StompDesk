@@ -66,7 +66,7 @@ export function GlobalSettings({ dev, hxtra, onClose }: { dev: HxDevice; hxtra?:
               ))}
             </nav>
             {group === 'Global EQ' ? <GlobalEQ dev={dev} /> : (<div className="globals-page">
-            {group === 'HXtra' && <p className="muted small hx-note">As configurações que o HXtra acrescenta, lidas da pedaleira. Por enquanto só para ver: mude na própria HX Stomp (Global Settings), até a gravação delas pelo USB ser testada.</p>}
+            {group === 'HXtra' && <p className="muted small hx-note">As configurações que o HXtra acrescenta, lidas da pedaleira. Só para ver: o firmware recusa gravá-las pelo USB (testado), então mude na própria HX Stomp, em Global Settings.</p>}
             <table className="globals-table">
               <tbody>
                 {list.map(r => (
