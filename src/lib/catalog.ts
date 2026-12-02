@@ -19,6 +19,10 @@ export interface ParamDef {
   def?: number
   display?: string
   valueType?: number
+  /** Value names for a list knob, from min up (HXtra's knobs: Polarity, Q, the meter settings). */
+  options?: string[]
+  /** A knob HXtra adds or changes: the app draws its name in teal, as the unit does. */
+  hxtra?: boolean
 }
 
 export interface ModelDef {
@@ -38,6 +42,8 @@ export interface ModelDef {
   variants?: boolean
   /** Knobs the .models file lists and this variant doesn't store (a stereo-only pan), with their defaults. */
   extra?: { id: string; def: number | boolean }[]
+  /** A block HXtra adds (NAM, Metronome) or that has HXtra knobs. */
+  hxtra?: 'nam' | 'metronome' | 'knobs'
 }
 
 export interface Category { name: string; color?: string; order: number }
@@ -153,6 +159,13 @@ export async function catalogFromFiles(list: FileList): Promise<Catalog> {
 /** A knob's value roughly as HX Edit shows it, from its displayType (valueType 0 int, 1 float, 2 bool). */
 export function formatValue(p: ParamDef | undefined, v: number): string {
   const t = p?.display ?? ''
+  if (p?.options) return p.options[Math.round(v - (p.min || 0))] ?? String(v)
+  const db = (x: number) => `${x > 0 ? '+' : ''}${x.toFixed(1)} dB`
+  if (t === 'hx_nam_input') return db(namInputDb(v))
+  if (t === 'hx_nam_output') return v <= 0 ? '-inf dB' : db(20 * Math.log10(4 * v * v))
+  if (t === 'hx_nam_tone') return db((v - 0.5) * 24)
+  if (t === 'hx_nam_highcut') return v >= 1 ? 'Off' : (v * 10).toFixed(1)
+  if (t === 'hx_ir_slot') return `IR ${Math.round(v)}`
   if (t === 'generic_knob' || t === 'raw_knob' || t === 'amp_boost') return (v * 10).toFixed(1)
   if (t.startsWith('percent')) return `${Math.round(v * 100)}%`
   if (t.startsWith('volume')) return `${v.toFixed(1)} dB`
@@ -162,4 +175,10 @@ export function formatValue(p: ParamDef | undefined, v: number): string {
   if (t === 'cents') return `${v.toFixed(0)} cents`
   if (t === 'cab_mic_distance') return `${v.toFixed(1)}"`
   return Number.isInteger(v) ? String(v) : v.toFixed(2)
+}
+
+/** NAM A2 Lite's Input knob in dB: HXtra's kernel takes it in 101 steps of 0.4 dB, 0 dB at 5.0 (nam_multi.drive_gain). */
+export function namInputDb(v: number): number {
+  const step = Math.min(100, Math.max(0, Math.floor(v * 100 + 0.5)))
+  return (step - 50) * 0.4
 }

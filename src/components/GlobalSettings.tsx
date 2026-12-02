@@ -3,11 +3,14 @@ import type { HxDevice } from '../lib/device'
 import type { MP } from '../lib/msgpack'
 import { GlobalEQ } from './GlobalEQ'
 import { GLOBALS, GLOBAL_GROUPS, globalNumber, typedGlobal, type GlobalDef } from '../lib/globals'
+import { HXTRA_GLOBALS } from '../lib/hxtra'
 
 type Row = { def: GlobalDef; value: MP; error?: string }
 
 /** The unit's Global Settings: read one by one (0x18), each change written at once (0x19) and read back. */
-export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () => void }) {
+export function GlobalSettings({ dev, hxtra, onClose }: { dev: HxDevice; hxtra?: boolean; onClose: () => void }) {
+  const defs = hxtra ? [...GLOBALS, ...HXTRA_GLOBALS] : GLOBALS
+  const groups: string[] = hxtra ? [...GLOBAL_GROUPS, 'HXtra'] : [...GLOBAL_GROUPS]
   const [rows, setRows] = useState<Map<number, Row>>(new Map())
   const [loading, setLoading] = useState(0)
   const [group, setGroup] = useState<string>(GLOBAL_GROUPS[0])
@@ -19,7 +22,7 @@ export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () =>
     alive.current = true
     ;(async () => {
       const out = new Map<number, Row>()
-      for (const [i, def] of GLOBALS.entries()) {
+      for (const [i, def] of defs.entries()) {
         if (!alive.current) return
         try { out.set(def.id, { def, value: await dev.getGlobal(def.id) }) } catch (e) { out.set(def.id, { def, value: null, error: (e as Error).message }) }
         setLoading(i + 1)
@@ -28,7 +31,7 @@ export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () =>
       if (alive.current) setRows(out)
     })()
     return () => { alive.current = false }
-  }, [dev])
+  }, [dev])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const write = async (row: Row, v: number | boolean) => {
     const value = typedGlobal(row.value, v)
@@ -43,7 +46,7 @@ export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () =>
   }
 
   const done = rows.size > 0
-  const list = GLOBALS.filter(d => d.group === group).map(d => rows.get(d.id)).filter((r): r is Row => !!r && !r.error && globalNumber(r.value) !== null)
+  const list = defs.filter(d => d.group === group).map(d => rows.get(d.id)).filter((r): r is Row => !!r && !r.error && globalNumber(r.value) !== null)
 
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -54,28 +57,29 @@ export function GlobalSettings({ dev, onClose }: { dev: HxDevice; onClose: () =>
         </div>
         <p className="muted small">Valem para a pedaleira toda, não para o preset. Cada mudança vai na hora e fica gravada na HX Stomp. Os nomes são os da tela da pedaleira; onde o app não sabe o que cada número quer dizer, mostra o número.</p>
         {!done ? (
-          <p className="muted">Lendo da pedaleira… {loading}/{GLOBALS.length}</p>
+          <p className="muted">Lendo da pedaleira… {loading}/{defs.length}</p>
         ) : (
           <div className="globals-body">
             <nav className="picker-groups">
-              {GLOBAL_GROUPS.map(g => (
+              {groups.map(g => (
                 <button key={g} className={'ghost small' + (g === group ? ' on' : '')} onClick={() => setGroup(g)}>{g}</button>
               ))}
             </nav>
-            {group === 'Global EQ' ? <GlobalEQ dev={dev} /> : (
+            {group === 'Global EQ' ? <GlobalEQ dev={dev} /> : (<div className="globals-page">
+            {group === 'HXtra' && <p className="muted small hx-note">As configurações que o HXtra acrescenta, lidas da pedaleira. Por enquanto só para ver: mude na própria HX Stomp (Global Settings), até a gravação delas pelo USB ser testada.</p>}
             <table className="globals-table">
               <tbody>
                 {list.map(r => (
                   <tr key={r.def.id}>
                     <td title={`ID ${r.def.id}${r.def.note ? ` · ${r.def.note}` : ''}`}>{r.def.name}</td>
-                    <td><Editor row={r} disabled={busy !== null} onChange={v => write(r, v)} /></td>
+                    <td><Editor row={r} disabled={busy !== null || r.def.group === 'HXtra'} onChange={v => write(r, v)} /></td>
                     <td className="muted small">{busy === r.def.id ? 'gravando…' : ''}</td>
                   </tr>
                 ))}
                 {!list.length && <tr><td className="muted">Nenhuma configuração desta página respondeu.</td></tr>}
               </tbody>
             </table>
-            )}
+            </div>)}
           </div>
         )}
         {err && <p className="err small">{err}</p>}

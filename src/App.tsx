@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { UsbDevice, type Current, type HxDevice, type PresetName } from './lib/device'
 import { UsbLink } from './lib/usb'
 import { SnapshotMidi } from './lib/midi'
@@ -29,6 +29,9 @@ import { Icon } from './ui/Icon'
 import { ask, contextMenu, MenuButton, OverlayHost, toast, type MenuItem } from './ui/overlay'
 import { Library } from './components/Library'
 import { Chain } from './components/Chain'
+import { CaptureMeter, MeterStrip } from './components/Meters'
+import { HXTRA_PROBE_ID, NAM_KNOB, parseCapture, realName, withHxtra, type Capture } from './lib/hxtra'
+import { namInputDb } from './lib/catalog'
 import { catalogFromFiles, clearCatalog, fetchLocalCatalog, formatValue, loadSavedCatalog, saveCatalog, type Catalog, type ModelDef, type ParamDef } from './lib/catalog'
 
 type Led = { rgb: string; mode: number }
@@ -60,6 +63,7 @@ export default function App() {
         <div className="top-right">
           {dev ? (
             <>
+              <MeterStrip />
               <span className="device" title={[dev.features.mirror && 'espelho da tela', dev.features.input && 'controles remotos'].filter(Boolean).join(', ') || undefined}>
                 <span className="device-dot" />{dev.label}
                 {(dev.features.mirror || dev.features.input) && <span className="device-tag">HXtra</span>}
@@ -135,10 +139,17 @@ function Editor({ dev }: { dev: HxDevice }) {
   const quietUntil = useRef(0)
   const pushTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const userLabels = useLabels()
-  const [catalog, setCatalog] = useState<Catalog | null>(loadSavedCatalog)
+  const [rawCatalog, setCatalog] = useState<Catalog | null>(loadSavedCatalog)
   useEffect(() => {
-    if (!catalog) fetchLocalCatalog().then(c => { if (c) { setCatalog(c); saveCatalog(c) } })
-  }, [catalog])
+    if (!rawCatalog) fetchLocalCatalog().then(c => { if (c) { setCatalog(c); saveCatalog(c) } })
+  }, [rawCatalog])
+  // HXtra answers its own Global Settings (204 on); a stock unit refuses them. The demo plays an HXtra unit.
+  const [hxtra, setHxtra] = useState(dev instanceof DemoDevice)
+  useEffect(() => {
+    if (!(dev instanceof DemoDevice)) dev.getGlobal(HXTRA_PROBE_ID).then(() => setHxtra(true), () => setHxtra(false))
+  }, [dev])
+  const catalog = useMemo(() => (rawCatalog && hxtra ? withHxtra(rawCatalog) : rawCatalog), [rawCatalog, hxtra])
+  const [realNames, setRealNames] = useState(() => localStorage.getItem('stompdesk.realNames') === '1')
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__hx = { dev, cur, preset }
   }, [dev, cur, preset])
@@ -146,7 +157,8 @@ function Editor({ dev }: { dev: HxDevice }) {
     label: (id?: number) => {
       if (id === undefined) return '?'
       const own = userLabels.names[id]
-      return own ?? catalog?.models[id]?.name ?? `Modelo ${id}`
+      const name = catalog?.models[id]?.name
+      return own ?? (realNames && name ? realName(name) : undefined) ?? name ?? `Modelo ${id}`
     },
     rename: userLabels.rename,
   }
@@ -490,6 +502,25 @@ function Editor({ dev }: { dev: HxDevice }) {
   const setNote = (m: string | null) => { if (m) toast(m) }
   const loadIrs = useCallback(() => { dev.listIRs().then(setIrs).catch(() => setIrs([])) }, [dev])
   useEffect(() => { loadIrs() }, [loadIrs])
+  // Which User IRs are NAM captures, and how each was made: read from the samples' header, once per MD5.
+  const [captures, setCaptures] = useState<Record<number, Capture | null>>({})
+  useEffect(() => {
+    if (!irs || !hxtra) return
+    let alive = true
+    ;(async () => {
+      for (const ir of irs) {
+        if (!alive) return
+        let c = captureCache.get(ir.md5 ?? '')
+        if (c === undefined) {
+          try { c = parseCapture(await dev.readIR(ir.slot)) } catch { continue }
+          if (ir.md5) { captureCache.set(ir.md5, c); saveCaptureCache() }
+        }
+        const got = c
+        if (alive) setCaptures(m => ({ ...m, [ir.slot]: got }))
+      }
+    })()
+    return () => { alive = false }
+  }, [irs, hxtra, dev])
   const backup = () => {
     if (!cur || !list.length) return
     setNote(null)
@@ -540,8 +571,13 @@ function Editor({ dev }: { dev: HxDevice }) {
     let prepared: ReturnType<typeof prepareIR>, info: string
     try {
       const w = parseWav(await f.arrayBuffer())
+      const cap = parseCapture(w.first)
+      if (cap && w.rate !== IR_RATE) throw new Error('é uma captura NAM, e não pode ser convertida de taxa: gere o .wav a 48 kHz')
       prepared = prepareIR(w)
-      info = `${w.rate / 1000} kHz, ${w.channels === 1 ? 'mono' : `${w.channels} canais (vai o primeiro)`}, ${w.frames} amostras`
+      if (cap && (prepared.truncated || prepared.resampled)) throw new Error('é uma captura NAM, mas não cabe em 2048 amostras a 48 kHz')
+      info = cap
+        ? `Captura NAM para o HXtra${cap.inputDbu !== undefined ? `, calibrada a ${cap.inputDbu.toFixed(1)} dBu` : ', sem calibração de entrada'}${cap.loudness !== undefined ? `, loudness ${cap.loudness.toFixed(1)} dB` : ''}`
+        : `${w.rate / 1000} kHz, ${w.channels === 1 ? 'mono' : `${w.channels} canais (vai o primeiro)`}, ${w.frames} amostras`
     } catch (e) { setErr(`${f.name}: ${(e as Error).message}`); return }
     const used = new Set((irs ?? []).map(i => i.slot))
     const slot = Array.from({ length: 128 }, (_, k) => k).find(k => !used.has(k))
@@ -668,10 +704,14 @@ function Editor({ dev }: { dev: HxDevice }) {
     { sep: true },
     { header: 'Pedaleira' },
     { label: 'Global Settings', icon: 'sliders', onSelect: () => setGlobalsOpen(true) },
+    ...(hxtra ? [{
+      label: realNames ? 'Voltar aos nomes da Line 6' : 'Nomes reais dos modelos', icon: 'pencil' as const, hint: 'HXtra',
+      onSelect: () => { localStorage.setItem('stompdesk.realNames', realNames ? '0' : '1'); setRealNames(!realNames) },
+    }] : []),
     ...(demo ? [] : [{ label: 'Testes na pedaleira', icon: 'tool' as const, onSelect: () => setTestsOpen(true), disabled: !!cur?.modified, hint: cur?.modified ? 'salve antes' : undefined }]),
     { sep: true },
-    catalog
-      ? { label: 'Esquecer o catálogo do HX Edit', icon: 'folder', hint: `${Object.keys(catalog.models).length} modelos`, onSelect: () => { clearCatalog(); setCatalog(null) } }
+    rawCatalog
+      ? { label: 'Esquecer o catálogo do HX Edit', icon: 'folder', hint: `${Object.keys(rawCatalog.models).length} modelos`, onSelect: () => { clearCatalog(); setCatalog(null) } }
       : { label: 'Carregar catálogo do HX Edit…', icon: 'folder', onSelect: () => catalogInput.current?.click() },
   ]
 
@@ -694,7 +734,7 @@ function Editor({ dev }: { dev: HxDevice }) {
           swapStart: i => setSwapFrom(i), swapWith: swapP, swapCancel: () => setSwapFrom(null),
           exportHlx: i => exportHlx('slot', i), importHlx: i => { setHlxTarget(i); hlxInput.current?.click() }, clear: clearP,
         }}
-        irs={irs} ir={{ upload: () => irInput.current?.click(), refresh: loadIrs, rename: renameIR, remove: deleteIR }} />
+        irs={irs} captures={captures} ir={{ upload: () => irInput.current?.click(), refresh: loadIrs, rename: renameIR, remove: deleteIR }} />
 
       <section className="workspace">
         <header className="preset-bar">
@@ -784,7 +824,13 @@ function Editor({ dev }: { dev: HxDevice }) {
                   const entry = await dev.setModel(selected.index, selected.modelId!, catDefaults(catalog?.models[selected.modelId!]))
                   await adopt(selected.index, entry, selected.params)
                 }) : undefined}
-                onRemove={() => { edit(p => clearSlot(p, selected.index)); setSel(null) }} />
+                onRemove={() => { edit(p => clearSlot(p, selected.index)); setSel(null) }}
+                top={catalog?.models[selected.modelId!]?.hxtra === 'nam' ? (
+                  <NamPanel block={selected} irs={irs ?? []} captures={captures}
+                    before={blocks.filter(b => !b.empty && b.enabled && b.index !== selected.index && (b.path === selected.path ? b.slot < selected.slot : b.path === 0 && selected.path === 1 && b.slot < (readJunctions(preset!).split?.attach ?? 1) - 1))
+                      .map(b => labels.label(b.modelId))}
+                    onModel={slot => editParam(selected.index, NAM_KNOB.model, slot)} />
+                ) : undefined} />
             ) : (
               <div className="empty-state">
                 <Icon name="cable" size={22} />
@@ -825,7 +871,7 @@ function Editor({ dev }: { dev: HxDevice }) {
       <input ref={irInput} type="file" accept=".wav,audio/wav,audio/x-wav" hidden onChange={e => { uploadIR(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={catalogInput} type="file" hidden multiple {...({ webkitdirectory: '' } as Record<string, string>)} onChange={e => { loadCatalog(e.target.files); e.target.value = '' }} />
 
-      {globalsOpen && <GlobalSettings dev={dev} onClose={() => setGlobalsOpen(false)} />}
+      {globalsOpen && <GlobalSettings dev={dev} hxtra={hxtra} onClose={() => setGlobalsOpen(false)} />}
       {testsOpen && <HardwareTests dev={dev} onClose={() => setTestsOpen(false)} onDone={reloadAll} />}
       {restoring && cur && (
         <RestoreDialog backup={restoring} current={list} device={dev.label} setlist={cur.setlist} label={presetLabel}
@@ -878,13 +924,14 @@ function presetLabel(i: number) {
 const HUES = [8, 32, 200, 140, 270, 330, 50, 180, 100, 230]
 const hue = (kind?: number) => HUES[(kind ?? 0) % HUES.length]
 
-function Inspector({ block, label, color, defs, symbol, group, onRename, onParam, onToggle, onRemove, onSwap, cabName, cabDefs, onCabParam, onSwapCab, onRemoveCab, footswitch, onFootswitch, ctl, cabCtl, onFavorite }: {
+function Inspector({ block, label, color, defs, symbol, group, onRename, onParam, onToggle, onRemove, onSwap, cabName, cabDefs, onCabParam, onSwapCab, onRemoveCab, footswitch, onFootswitch, ctl, cabCtl, onFavorite, top }: {
   block: Block; label: string; color?: string; defs?: ParamDef[]; symbol?: string; group?: string; onRename: (n: string) => void
   onParam: (k: number, v: number | boolean) => void; onToggle: () => void; onRemove: () => void; onSwap?: () => void
   cabName?: string; cabDefs?: ParamDef[]; onCabParam: (k: number, v: number | boolean) => void
   onSwapCab?: () => void; onRemoveCab?: () => void
   footswitch?: number; onFootswitch: (fs: number | null) => void
   ctl: CtlHandlers; cabCtl: CtlHandlers; onFavorite: () => void
+  top?: React.ReactNode
 }) {
   const [name, setName] = useState(label)
   const menu = (): MenuItem[] => [
@@ -918,6 +965,7 @@ function Inspector({ block, label, color, defs, symbol, group, onRename, onParam
         </button>
         <MenuButton owner="inspector" title="Opções do bloco" items={menu} />
       </div>
+      {top}
       <div className="params">
         {block.params.map((v, k) => <Param key={k} k={k} v={v} def={defs?.[k]} onChange={x => onParam(k, x)} ctl={ctl} />)}
         {!block.params.length && <p className="muted">Este bloco não tem parâmetros.</p>}
@@ -996,10 +1044,24 @@ function ParamControl({ k, v, def, onChange, extra }: { k: number; v: unknown; d
   const kind = paramKind(v as never)
   const n = paramNumber(v as never)
   const name = def?.name ?? `Parâmetro ${k + 1}`
+  const pl = 'pl' + (def?.hxtra ? ' hx' : '')
+  const tip = def?.hxtra ? `${def.id} (HXtra)` : def?.id
+  if (def?.options && kind !== 'bool') {
+    const base = Number.isFinite(def.min) ? def.min : 0
+    return (
+      <div className="param">
+        <div className="param-head"><span className={pl} title={tip}>{name}</span>{extra}</div>
+        <select className="param-select" value={Math.round(n)} onChange={e => onChange(Number(e.target.value))}>
+          {def.options.map((o, i) => <option key={i} value={base + i}>{o}</option>)}
+          {(n < base || n >= base + def.options.length) && <option value={Math.round(n)}>{n}</option>}
+        </select>
+      </div>
+    )
+  }
   if (kind === 'bool') {
     return (
       <div className="param">
-        <div className="param-head"><span className="pl" title={def?.id}>{name}</span>{extra}</div>
+        <div className="param-head"><span className={pl} title={tip}>{name}</span>{extra}</div>
         <button className={'switch' + (n ? ' on' : '')} role="switch" aria-checked={!!n} onClick={() => onChange(!n)}>
           <span className="switch-knob" /><span>{n ? 'On' : 'Off'}</span>
         </button>
@@ -1014,7 +1076,7 @@ function ParamControl({ k, v, def, onChange, extra }: { k: number; v: unknown; d
     return (
       <div className="param">
         <div className="param-head">
-          <span className="pl" title={def?.id}>{name}</span>
+          <span className={pl} title={tip}>{name}</span>
           <span className="pv">{formatValue(def, n)}</span>
           {extra}
         </div>
@@ -1030,6 +1092,49 @@ function ParamControl({ k, v, def, onChange, extra }: { k: number; v: unknown; d
       <div className="param-head"><span className="pl" title={def?.id}>{name}</span><span className="pv muted">{kind}</span>{extra}</div>
       <input className="text-input num" type="number" step={kind === 'int' ? 1 : 0.01} value={Number(n.toFixed(4))}
         onChange={e => { const x = Number(e.target.value); if (!Number.isNaN(x)) onChange(x) }} />
+    </div>
+  )
+}
+
+// NAM capture headers by IR MD5, kept across visits (a slot's MD5 changes with its samples)
+const CAPTURES_KEY = 'stompdesk.captures.v1'
+const captureCache = new Map<string, Capture | null>(Object.entries((() => { try { return JSON.parse(localStorage.getItem(CAPTURES_KEY) || '{}') } catch { return {} } })()))
+function saveCaptureCache() { try { localStorage.setItem(CAPTURES_KEY, JSON.stringify(Object.fromEntries(captureCache))) } catch { /* full: keep it in memory */ } }
+
+/** NAM A2 Lite (HXtra): which capture it plays, how that capture was made, and the level that reaches it. */
+function NamPanel({ block, irs, captures, before, onModel }: {
+  block: Block; irs: IrInfo[]; captures: Record<number, Capture | null>; before: string[]; onModel: (slot: number) => void
+}) {
+  const slot = Math.round(paramNumber(block.params[NAM_KNOB.model] as never))       // 1..128, a User IR slot
+  const ir = irs.find(i => i.slot === slot - 1)
+  const cap = ir ? captures[ir.slot] : undefined
+  const inputDb = namInputDb(paramNumber(block.params[NAM_KNOB.input] as never))
+  const known = irs.filter(i => captures[i.slot])
+  return (
+    <div className="nam-panel">
+      <div className="nam-head">
+        <Icon name="catNam" />
+        <label className="nam-model">
+          <span>Captura</span>
+          <select value={slot} onChange={e => onModel(Number(e.target.value))}>
+            {!ir && <option value={slot}>{slot >= 1 && slot <= 128 ? `${slot}: vazio` : `${slot}: fora dos slots`}</option>}
+            {known.map(i => <option key={i.slot} value={i.slot + 1}>{i.slot + 1}: {i.name}</option>)}
+            {ir && !captures[ir.slot] && <option value={slot}>{slot}: {ir.name}{cap === null ? ' (não é captura)' : ''}</option>}
+            {irs.filter(i => captures[i.slot] === null && i.slot !== slot - 1).length > 0 && (
+              <optgroup label="IRs comuns">
+                {irs.filter(i => captures[i.slot] === null && i.slot !== slot - 1).map(i => <option key={i.slot} value={i.slot + 1}>{i.slot + 1}: {i.name}</option>)}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        <span className="muted small nam-facts">
+          {cap === undefined ? (ir ? 'lendo o slot…' : '')
+            : cap === null ? 'Esse slot tem um IR comum, não uma captura: o bloco fica sem som.'
+            : <>{cap.inputDbu !== undefined ? <>Calibrada a <b>{cap.inputDbu.toFixed(1)} dBu</b> (a HX Stomp chega a {11.5} dBu)</> : 'Sem calibração de entrada'}
+              {cap.loudness !== undefined ? <>, loudness {cap.loudness.toFixed(1)} dB, levada a -18 dB</> : ''}</>}
+        </span>
+      </div>
+      <CaptureMeter capture={cap ?? undefined} inputDb={inputDb} before={before} />
     </div>
   )
 }

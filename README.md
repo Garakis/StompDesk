@@ -27,7 +27,13 @@ Editor no navegador para a Line 6 HX Stomp / HX Stomp XL, feito em React + TypeS
   - espelho da tela ao vivo, com os LEDs dos footswitches (`0x52`, build com `HX_SCREEN_MIRROR=1`);
   - footswitches, knobs e botões da pedaleira clicáveis (`0x51`, build com `HX_USB_INPUT=1`).
   - snapshots 1 a 6 (HXtra "More snapshots") pelo MIDI CC 69 na porta USB-MIDI da própria pedaleira, via Web MIDI (botão "4 a 6 via MIDI"). Testado numa HX Stomp: a pedaleira troca e marca o preset como alterado. Pela USB ela informa só a posição dentro do banco (4 aparece como 1), então o app sabe o banco pelo que ele mesmo mandou; uma troca de banco feita no footswitch não aparece aqui.
-  O app detecta sozinho se esses comandos existem; num firmware stock esses painéis somem.
+  - **NAM A2 Lite:** o bloco 555 aparece com os dez knobs do HXtra (Input e Output em dB, Bass, Mid, Mid Freq, Q, Treble, High Cut, Polarity) e um seletor de captura pela lista de IRs. O painel mostra como a captura foi feita (o `input_level_dbu` e a loudness gravados no cabeçalho do `.wav`) e a correção que o HXtra aplica na entrada (11,5 dBu da HX Stomp menos o da captura).
+  - **Capturas na lista de IRs:** cada slot é lido (`0x0b` do librarian) e as capturas ganham a marca NAM com a calibração. Um `.wav` de captura só é enviado como está: o app recusa converter a taxa ou cortar, que estragariam os pesos.
+  - **Metronome** (modelo 181), os knobs do medidor de compressão nos seis compressores, o gate dos blocos FX Loop e Return e o Input Sidechain do Noise Gate, com os nomes em verde-água, como na pedaleira.
+  - **Global Settings do HXtra** (IDs 204 a 229): BPM, Breathing Line, Tuner, FS1 a FS5 Hold, FS6 a FS10 Function, Tap LED, cores de preset, Path A Out e uso de DSP. Por enquanto só leitura.
+  - **Nomes reais** dos modelos (Deez One Mod vira Boss DS-1 Mod), opção no menu ⋯, com a tabela do HXtra.
+  O app detecta sozinho se esses comandos existem; num firmware stock esses painéis somem. O HXtra é reconhecido pela resposta à configuração 204, que um firmware stock recusa.
+- **Medidor de nível** pelo áudio USB da HX Stomp (ela aparece no computador como interface de 8 canais): entrada da guitarra antes dos blocos (USB 7) e saída principal (USB 1/2), com pico, RMS, pico retido e aviso de clip, de -60 a 0 dBFS como no Helix Native. O navegador pede permissão de microfone e o processamento de voz dele fica desligado. No bloco NAM, o mesmo sinal vira o nível que chega na captura, na escala dela: pico da entrada mais o Input mais a correção, comparado com a faixa em que a captura foi treinada (acima de 0 dBFS ela está fora do que aprendeu).
 - Nomes reais dos modelos e dos parâmetros, com faixa e unidade, lidos do HX Edit instalado na sua máquina (veja abaixo).
 - Salvar na memória da pedaleira (0x47), trocar de snapshot (0x58) e mexer num knob ao vivo (0x1e): mapeados do HX Edit e testados numa HX Stomp.
 - Modo demo, que simula uma pedaleira para testar sem hardware.

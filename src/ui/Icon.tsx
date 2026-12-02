@@ -48,6 +48,8 @@ const PATHS: Record<string, string> = {
   catLoop: 'M2 6h10l-2.2-2.2 M14 10H4l2.2 2.2',
   catIr: 'M1.5 12h3l1.5-9 1.5 9h7',
   catBlock: 'M4 4h8v8H4z',
+  catNam: 'M3 4.5h.01 M3 11.5h.01 M8 3h.01 M8 8h.01 M8 13h.01 M13 8h.01 M3 4.5L8 3 M3 4.5L8 8 M3 11.5L8 8 M3 11.5L8 13 M8 3L13 8 M8 8h5 M8 13l5-5',
+  catClick: 'M5.5 2.5h5l2.5 11h-10z M8 11L11 4.5 M4 10.5h8',
 }
 
 export type IconName = keyof typeof PATHS

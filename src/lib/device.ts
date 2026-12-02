@@ -188,6 +188,8 @@ export interface HxDevice {
   uploadIR(slot: number, name: string, samples: Float32Array): Promise<void>
   renameIR(slot: number, name: string): Promise<void>
   clearIR(slot: number): Promise<void>
+  /** An IR's stored samples (librarian 0x0b {0x70 slot}: the samples as a string of float32 LE; checked on a unit). */
+  readIR(slot: number): Promise<Float32Array>
   /** A footswitch of the edit buffer: 0-based, FS1 = 0 (0x21 takes it 1-based). */
   getFootswitch(fs: number): Promise<Footswitch>
   assignBypass(block: number, fs: number): Promise<void>
@@ -461,6 +463,17 @@ export class UsbDevice implements HxDevice {
     await lib.request(0x0f, new Map<MP, MP>([[0x70, slot]]), 8000)
     await lib.request(0xfe, new Map(), 5000)
     if (!(await this.waitIRs(irs => !irs.some(i => i.slot === slot)))) throw new HxError(`o slot ${slot + 1} não esvaziou`)
+  }
+
+  async readIR(slot: number) {
+    const lib = await this.library()
+    const r = await lib.request(0x0b, new Map<MP, MP>([[0x70, slot]]), 8000)
+    const b = r instanceof Uint8Array ? r : r && typeof r === 'object' && 'bytes' in r ? (r as { bytes: Uint8Array }).bytes : null
+    if (!b) throw new HxError(`o slot ${slot + 1} não devolveu amostras`)
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
+    const out = new Float32Array(b.byteLength >> 2)
+    for (let i = 0; i < out.length; i++) out[i] = dv.getFloat32(4 * i, true)
+    return out
   }
 
   async listIRs() {

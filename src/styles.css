@@ -346,7 +346,7 @@ button.link { background: none; border: none; padding: 0; color: var(--hi); text
 .globals-table { border-collapse: collapse; width: 100%; }
 .globals-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .globals-table td:first-child { width: 45%; color: var(--text2); }
-.globals-body > table { display: block; overflow-y: auto; }
+.globals-body > table, .globals-page { display: block; overflow-y: auto; flex: 1; min-width: 0; }
 .globals-num { display: inline-flex; gap: 6px; align-items: center; }
 .globals-num input { width: 90px; background: var(--bg); border: 1px solid var(--line2); border-radius: 5px; padding: 3px 6px; }
 .toggle { min-width: 76px; justify-content: center; }
@@ -387,3 +387,50 @@ button.link { background: none; border: none; padding: 0; color: var(--hi); text
 .panel .snap-head h2, .panel .footswitches-panel > h2 { display: none; }
 .panel .snap-head { justify-content: flex-end; }
 .midi-btn { color: var(--text2); }
+
+/* ---- HXtra: teal labels, as the unit draws its own knobs */
+:root { --teal: #3ccfb5; }
+.param-head .pl.hx { color: var(--teal); }
+.param-select { width: 100%; }
+.ir-badge { flex: none; margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--teal); border: 1px solid color-mix(in srgb, var(--teal) 45%, transparent); border-radius: 4px; padding: 0 5px; }
+.hx-note { margin: 0 0 10px; }
+
+/* ---- level meters (top bar), after Helix Native's: a thin bar a channel, -60..0 dBFS */
+.meter-toggle.err { color: var(--red); }
+.meter-strip { display: flex; align-items: center; gap: 12px; padding: 0 4px 0 10px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.lvl-pair { display: flex; align-items: center; gap: 7px; }
+.lvl-label { font-size: 10px; font-weight: 600; letter-spacing: .06em; color: var(--text3); width: 24px; }
+.lvl-bars { display: flex; flex-direction: column; gap: 2px; width: 150px; }
+.lvl-bar { position: relative; height: 4px; border-radius: 2px; overflow: hidden;
+  background: linear-gradient(90deg, #1f2a24 0 80%, #2d2a1d 80% 95%, #331d1c 95%); }
+.lvl-fill { position: absolute; inset: 0 auto 0 0; }
+.lvl-fill.peak { background: linear-gradient(90deg, var(--green) 0 80%, var(--amber) 80% 95%, var(--red) 95%); background-size: 150px 100%; opacity: .45; }
+.lvl-fill.rms { background: linear-gradient(90deg, var(--green) 0 80%, var(--amber) 80% 95%, var(--red) 95%); background-size: 150px 100%; }
+.lvl-hold { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--hi); }
+.lvl-num { font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text2); width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.lvl-clip { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--line2); background: var(--s3); }
+.lvl-clip.on { background: var(--red); border-color: var(--red); box-shadow: 0 0 6px var(--red); }
+
+/* ---- NAM block: the capture and what reaches it */
+.nam-panel { margin: 0 0 14px; padding: 12px; border: 1px solid color-mix(in srgb, var(--teal) 30%, var(--line)); border-radius: 8px; background: color-mix(in srgb, var(--teal) 5%, var(--s1)); }
+.nam-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--teal); }
+.nam-model { display: flex; align-items: center; gap: 8px; color: var(--text2); font-size: 12px; }
+.nam-model select { min-width: 240px; }
+.nam-facts { flex: 1 1 260px; }
+.cap-meter { margin-top: 14px; }
+.cap-scale { position: relative; height: 10px; border-radius: 3px; overflow: visible; background: var(--s3); margin-bottom: 18px; }
+.cap-zone { position: absolute; top: 0; bottom: 0; }
+.cap-zone.low { background: #26262b; }
+.cap-zone.under { background: #2a3a33; }
+.cap-zone.good { background: color-mix(in srgb, var(--green) 55%, #1a1a1a); }
+.cap-zone.hot { background: color-mix(in srgb, var(--amber) 60%, #1a1a1a); }
+.cap-zone.over { background: color-mix(in srgb, var(--red) 60%, #1a1a1a); }
+.cap-needle { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--hi); box-shadow: 0 0 0 1px #000a; transition: left 80ms linear; }
+.cap-tick { position: absolute; top: 13px; transform: translateX(-50%); font-size: 10px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.cap-read { display: flex; flex-direction: column; gap: 4px; }
+.cap-verdict b { color: var(--hi); font-variant-numeric: tabular-nums; }
+.cap-verdict.good { color: var(--green); }
+.cap-verdict.hot { color: var(--amber); }
+.cap-verdict.over { color: var(--red); }
+.cap-verdict.under, .cap-verdict.low { color: var(--text2); }
+.cap-warn { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; }

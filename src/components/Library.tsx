@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { IrInfo, PresetName } from '../lib/device'
 import { Icon } from '../ui/Icon'
+import type { Capture } from '../lib/hxtra'
 import { contextMenu, MenuButton, type MenuItem } from '../ui/overlay'
 
 export interface PresetActions {
@@ -20,10 +21,10 @@ export interface IrActions { upload: () => void; refresh: () => void; rename: (i
 const EMPTY = 'New Preset'
 
 /** The sidebar: the setlist's presets and the unit's IRs, each row with its own menu (or right click). */
-export function Library({ list, current, label, busy, clip, swapFrom, canHlx, manage, actions, irs, ir }: {
+export function Library({ list, current, label, busy, clip, swapFrom, canHlx, manage, actions, irs, ir, captures = {} }: {
   list: PresetName[]; current?: number; label: (i: number) => string; busy: boolean
   clip: string | null; swapFrom: number | null; canHlx: boolean; manage: boolean
-  actions: PresetActions; irs: IrInfo[] | null; ir: IrActions
+  actions: PresetActions; irs: IrInfo[] | null; ir: IrActions; captures?: Record<number, Capture | null>
 }) {
   const [tab, setTab] = useState<'presets' | 'irs'>('presets')
   const [filter, setFilter] = useState('')
@@ -137,6 +138,12 @@ export function Library({ list, current, label, busy, clip, swapFrom, canHlx, ma
               <div className="preset-main static">
                 <span className="slot-no">{String(x.slot + 1).padStart(3, '0')}</span>
                 <span className="preset-name">{x.name || 'Sem nome'}</span>
+                {captures[x.slot] && (
+                  <span className="ir-badge" title={[captures[x.slot]!.inputDbu !== undefined && `Calibrada a ${captures[x.slot]!.inputDbu!.toFixed(1)} dBu`,
+                    captures[x.slot]!.loudness !== undefined && `loudness ${captures[x.slot]!.loudness!.toFixed(1)} dB`].filter(Boolean).join(', ') || 'Captura NAM sem calibração'}>
+                    NAM{captures[x.slot]!.inputDbu !== undefined ? ` ${captures[x.slot]!.inputDbu!.toFixed(0)} dBu` : ''}
+                  </span>
+                )}
               </div>
               <MenuButton owner={`ir${x.slot}`} className="row-menu" items={() => irMenu(x)} />
             </li>

@@ -188,3 +188,11 @@ O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
 - O split (slot 10, chave 15) e o join (slot 19, chave 17) mudam pela escrita do edit buffer (0x15): posição (chave 13) e valores (chave 7) voltam como foram escritos.
 - **Cuidado:** um 0x2b para uma posição ocupada foi recusado (-1) e o bloco de origem sumiu; um 0x2b seguinte, de um lugar vazio, deixou o estado ao vivo da pedaleira quebrado (todo preset carregado vinha com restos do teste) até desligar e religar. A memória não foi afetada. O app só manda 0x2b de um bloco para um lugar vazio.
 
+
+## HXtra no editor (conferido numa HX Stomp com HXtra, 2026-12-02)
+
+- **Configurações virtuais:** o `0x18` lê os IDs 204 a 229 (0xcc a 0xe5 em `tools/setting_ids.py`) como qualquer outro; o 209 (0xd1, removido) dá -3, e num firmware stock todos dão -3. Os valores batem com os bits dos contêineres 105 a 113, que o `0x18` também devolve (109 = 778 = cor 10, tipo 0, velocidade 3; 204 a 229 dizem o mesmo). A gravação pelo `0x19` não foi tentada: segundo o HXtra, o store recusa IDs acima de 0x88 (-3) e os contêineres 105 a 116 (-21).
+- **librarian `0x0b` getIR** `{0x70 slot}` devolve as amostras do slot como string de float32 LE (8192 bytes num IR de 2048). Só leitura.
+- **Capturas NAM** são User IRs com cabeçalho `0.5, -0.5, 3.0, 2^e, 1871/1024, 10^(-input_level_dbu/20), 10^((-18 - loudness)/20), 0` (`nam_lite.ir_samples`). No slot 3 da unidade de teste: 15,0 dBu e loudness -10,1 dB.
+- **NAM A2 Lite** fica no modelo 555 com os dez valores do Xenomorph Fuzz Mono, na ordem do preset: Input (Gain, 0 dB em 0,5, passos de 0,4 dB), Treble, Output (Level, ganho 4k²), Polarity (Clipping), Bass, Mid, Model (MinFreq, o slot de IR 1..128), Mid Freq (MaxFreq, 150 a 3000 Hz), Q (WaveShape: 0,7, 1,4, 2,8) e High Cut (Sensitivity, 1,0 = desligado). Conferido num preset da unidade (captura 3, knobs no centro, Q 0,7, High Cut desligado).
+- **Knobs extras:** num preset da unidade o Deluxe Comp guarda 10 valores, os 7 dele mais Mtr Position, Mtr Direction e Mtr Size. Os do FX Loop, Return, Noise Gate e o Metronome (modelo 181) vêm das fontes do HXtra e ainda não foram vistos num preset.
