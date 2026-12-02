@@ -126,7 +126,7 @@ export function Library({ list, current, label, busy, clip, swapFrom, canHlx, ma
 
       {tab === 'irs' && <>
         <div className="lib-toolbar">
-          <button className="btn small" disabled={busy} onClick={ir.upload}><Icon name="upload" />Enviar .wav</button>
+          <button className="btn small" disabled={busy} onClick={ir.upload} title="Um IR (.wav) ou uma captura NAM A2 Lite (.nam), que o app converte como o HXtra"><Icon name="upload" />Enviar .wav ou .nam</button>
           <button className="icon-btn" title="Ler a lista de novo" onClick={ir.refresh}><Icon name="refresh" /></button>
         </div>
         <ol className="preset-list">

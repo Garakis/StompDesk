@@ -115,3 +115,32 @@ describe('.hlx import', () => {
   })
 })
 
+
+describe('.hlx on a unit with HXtra', () => {
+  it('exports the extra knobs a unit block holds, and no gaps for one without them', async () => {
+    const { withHxtra } = await import('../hxtra')
+    const cat = withHxtra(catalog())
+    const bare = (toHlx(preset(), cat, 'Teste').doc.data as any).tone.dsp0.block0 as Record<string, unknown>  // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(bare['@model']).toBe('HD2_CompressorDeluxeComp')
+    expect(Object.values(bare).some(v => v === undefined)).toBe(false)
+    expect('GRThickness' in bare).toBe(false)
+    // as a unit with HXtra keeps it: the comp's 7 values and the meter's 3 (Mtr Size L)
+    const pr = preset()
+    const comp = (((pr.sections.get(0) as Map<MP, MP>).get(22) as MP[])[readBlocks(pr).find(b => b.modelId === 119)!.index] as Map<MP, MP>).get(20) as Map<MP, MP>
+    const cv = comp.get(11) as Map<MP, MP>
+    ;(cv.get(4) as MP[]).push(0, 0, 3); cv.set(3, 10)
+    const full = (toHlx(pr, cat, 'Teste').doc.data as any).tone.dsp0.block0 as Record<string, unknown>  // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(full.GRThickness).toBe(3)
+    const back = readBlocks(decodePreset(fromHlx(JSON.parse(JSON.stringify(toHlx(pr, cat, 'Teste').doc)), cat).doc)).find(b => b.modelId === 119)!
+    expect(back.params.slice(7)).toEqual([0, 0, 3])
+  })
+  it('imports a stock file with the extra knobs at their defaults', async () => {
+    const { withHxtra } = await import('../hxtra')
+    const cat = withHxtra(catalog())
+    const out = toHlx(preset(), catalog(), 'Teste')
+    const back = fromHlx(JSON.parse(JSON.stringify(out.doc)), cat)
+    const comp = readBlocks(decodePreset(back.doc)).find(b => b.modelId === 119)!
+    expect(comp.params).toHaveLength(10)
+    expect(comp.params.slice(7)).toEqual([0, 0, 0])
+  })
+})

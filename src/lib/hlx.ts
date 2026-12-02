@@ -59,7 +59,8 @@ function params(m: ModelDef | undefined, vals: MP[], out: Obj) {
     out[p.id] = plain(v)
   })
   // Knobs past the stored values (a model that gained one in a later firmware): HX Edit writes the default.
-  for (const p of m?.params.slice(vals.length) ?? []) if (p.id !== 'IrData' && p.def !== undefined && !(p.id in out)) out[p.id] = p.def as Json
+  // Not HXtra's: a block without them stays as the stock HX Edit would write it.
+  for (const p of m?.params.slice(vals.length) ?? []) if (p.id !== 'IrData' && !p.hxtra && p.def !== undefined && !(p.id in out)) out[p.id] = p.def as Json
   for (const p of m?.extra ?? []) if (!(p.id in out)) out[p.id] = p.def
   return extra
 }

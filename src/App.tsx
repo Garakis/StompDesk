@@ -32,6 +32,8 @@ import { Chain } from './components/Chain'
 import { CaptureMeter, MeterStrip } from './components/Meters'
 import { HXTRA_PROBE_ID, NAM_KNOB, parseCapture, realName, withHxtra, type Capture } from './lib/hxtra'
 import { namInputDb } from './lib/catalog'
+import { convertNam } from './lib/nam'
+import { samplesMd5 } from './lib/md5'
 import { catalogFromFiles, clearCatalog, fetchLocalCatalog, formatValue, loadSavedCatalog, saveCatalog, type Catalog, type ModelDef, type ParamDef } from './lib/catalog'
 
 type Led = { rgb: string; mode: number }
@@ -568,8 +570,19 @@ function Editor({ dev }: { dev: HxDevice }) {
   const uploadIR = async (f: File | undefined) => {
     if (!f) return
     setNote(null)
-    let prepared: ReturnType<typeof prepareIR>, info: string
+    let prepared: ReturnType<typeof prepareIR>, info: React.ReactNode
+    const isNam = /\.nam$/i.test(f.name)
     try {
+      if (isNam) {
+        // a .nam capture, converted here as HXtra's setup page does it (same bytes)
+        const { samples, info: n } = convertNam(await f.text())
+        prepared = { samples, resampled: false, truncated: false }
+        info = <>
+          Captura NAM A2 Lite{n.gear ? <>: <b>{n.gear}</b></> : null}{n.modeledBy ? `, por ${n.modeledBy}` : ''}.<br />
+          {n.inputDbu !== null ? `Calibrada a ${n.inputDbu.toFixed(1)} dBu: o HXtra corrige a entrada em ${n.trimDb! >= 0 ? '+' : ''}${n.trimDb!.toFixed(1)} dB.` : 'Sem calibração de entrada: o HXtra não corrige a entrada.'}<br />
+          {n.loudness !== null ? `Loudness ${n.loudness.toFixed(1)} dB, levada a -18 dB.` : 'Sem loudness: toca no volume em que sai.'}
+        </>
+      } else {
       const w = parseWav(await f.arrayBuffer())
       const cap = parseCapture(w.first)
       if (cap && w.rate !== IR_RATE) throw new Error('é uma captura NAM, e não pode ser convertida de taxa: gere o .wav a 48 kHz')
@@ -578,11 +591,20 @@ function Editor({ dev }: { dev: HxDevice }) {
       info = cap
         ? `Captura NAM para o HXtra${cap.inputDbu !== undefined ? `, calibrada a ${cap.inputDbu.toFixed(1)} dBu` : ', sem calibração de entrada'}${cap.loudness !== undefined ? `, loudness ${cap.loudness.toFixed(1)} dB` : ''}`
         : `${w.rate / 1000} kHz, ${w.channels === 1 ? 'mono' : `${w.channels} canais (vai o primeiro)`}, ${w.frames} amostras`
+      }
     } catch (e) { setErr(`${f.name}: ${(e as Error).message}`); return }
     const used = new Set((irs ?? []).map(i => i.slot))
     const slot = Array.from({ length: 128 }, (_, k) => k).find(k => !used.has(k))
     if (slot === undefined) { setErr('Os 128 slots de IR estão ocupados. Apague um antes.'); return }
-    const name = f.name.replace(/\.wav$/i, '').slice(0, 31)
+    // the unit lists each slot's MD5: the same samples already in a slot need no second copy
+    const sum = samplesMd5(prepared.samples)
+    const twin = (irs ?? []).find(i => i.md5 === sum)
+    if (twin && !await ask.confirm({
+      title: `Isso já está no slot ${twin.slot + 1}`,
+      body: <>O slot {twin.slot + 1} ("{twin.name}") tem exatamente as mesmas amostras. Enviar outra cópia para o slot {slot + 1} mesmo assim?</>,
+      confirm: 'Enviar outra cópia',
+    })) return
+    const name = f.name.replace(/\.(wav|nam)$/i, '').slice(0, 31)
     const extra = [prepared.resampled && `convertido para ${IR_RATE / 1000} kHz`, prepared.truncated && 'cortado em 2048 amostras (43 ms)'].filter(Boolean).join(', ')
     if (!await ask.confirm({ title: `Enviar "${name}" para o slot ${slot + 1}?`, body: <>{info}{extra ? <><br />{extra}</> : null}</>, confirm: 'Enviar' })) return
     task(`Enviando IR para o slot ${slot + 1}…`, async () => {
@@ -868,7 +890,7 @@ function Editor({ dev }: { dev: HxDevice }) {
 
       <input ref={hlxInput} type="file" accept=".hlx,application/json" hidden onChange={e => { importHlx(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={restoreInput} type="file" accept=".json,application/json" hidden onChange={e => { pickBackup(e.target.files?.[0]); e.target.value = '' }} />
-      <input ref={irInput} type="file" accept=".wav,audio/wav,audio/x-wav" hidden onChange={e => { uploadIR(e.target.files?.[0]); e.target.value = '' }} />
+      <input ref={irInput} type="file" accept=".wav,.nam,audio/wav,audio/x-wav" hidden onChange={e => { uploadIR(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={catalogInput} type="file" hidden multiple {...({ webkitdirectory: '' } as Record<string, string>)} onChange={e => { loadCatalog(e.target.files); e.target.value = '' }} />
 
       {globalsOpen && <GlobalSettings dev={dev} hxtra={hxtra} onClose={() => setGlobalsOpen(false)} />}

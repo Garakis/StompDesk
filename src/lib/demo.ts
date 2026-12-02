@@ -2,6 +2,7 @@
 // It speaks in the same shapes as the real one: l6-helix blobs, mirror frames coded with
 // runs and literals, and UI events that move a cursor on its fake screen.
 
+import { samplesMd5 } from './md5'
 import { EmptySlot, type Current, type Footswitch, type HxDevice, type PresetName } from './device'
 import { clone, F32, Str, type MP } from './msgpack'
 import { decodePreset, encodePreset, readBlocks, blockList, BLOCK_TYPE, EMPTY_TYPE } from './preset'
@@ -144,7 +145,7 @@ export class DemoDevice implements HxDevice {
     this.samples.set(slot, samples)
     if (samples.length > 2048) throw new Error('máximo 2048 amostras')
     await new Promise(r => setTimeout(r, 300))
-    this.irs = [...this.irs.filter(i => i.slot !== slot), { slot, name, md5: 'demo' }].sort((a, b) => a.slot - b.slot)
+    this.irs = [...this.irs.filter(i => i.slot !== slot), { slot, name, md5: samplesMd5(samples) }].sort((a, b) => a.slot - b.slot)
   }
   async renameIR(slot: number, name: string) { this.irs = this.irs.map(i => (i.slot === slot ? { ...i, name } : i)) }
   async clearIR(slot: number) { this.irs = this.irs.filter(i => i.slot !== slot) }
