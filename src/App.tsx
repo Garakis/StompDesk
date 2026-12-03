@@ -4,6 +4,8 @@ import { UsbLink } from './lib/usb'
 import { SnapshotMidi } from './lib/midi'
 import { backupFrom, downloadBackup, makeBackup, readBackupFile, restore, type Backup } from './lib/backup'
 import { RestoreDialog } from './components/RestoreDialog'
+import { RecentBackups } from './components/RecentBackups'
+import { keepRecent } from './lib/recentBackups'
 import { parseWav, prepareIR, IR_RATE } from './lib/wav'
 import type { Footswitch, IrInfo } from './lib/device'
 import { Footswitches } from './components/Footswitches'
@@ -442,14 +444,19 @@ function Editor({ dev }: { dev: HxDevice }) {
     }
     return true
   }
-  const keepCopies = async (targets: number[]) => {
+  // Copies kept before the unit's memory changes go to "Backups recentes" in this browser; only when
+  // the browser cannot store them is a file downloaded instead.
+  const stash = async (b: Backup, reason: string) => {
+    try { await keepRecent(b, reason); return true } catch { downloadBackup(b); return false }
+  }
+  const keepCopies = async (targets: number[], reason: string) => {
     if (!cur) return
     const items = []
     for (const t of targets) {
       const doc = await readSlotOrNull(dev, cur.setlist, t)       // null: cleared, nothing to keep
       if (doc) items.push({ preset: t, name: list[t]?.name ?? '', doc })
     }
-    if (items.length) downloadBackup(backupFrom(dev.label, cur.setlist, items))
+    if (items.length) await stash(backupFrom(dev.label, cur.setlist, items), reason)
   }
   const afterLibrary = async (touched: number[]) => {
     if (!cur) return
@@ -462,8 +469,8 @@ function Editor({ dev }: { dev: HxDevice }) {
   const libraryTask = (what: string, touched: number[], fn: () => Promise<string>) => task(what, async () => {
     try { setNote(await fn()) } catch (e) {
       const before = e instanceof LibraryError ? e.before : undefined
-      if (before?.length && cur) downloadBackup(backupFrom(dev.label, cur.setlist, before))
-      throw new Error(`${(e as Error).message}${before?.length ? tr(' (o conteúdo anterior foi baixado como backup)', ' (the previous content was downloaded as a backup)') : ''}`)
+      const kept = before?.length && cur ? await stash(backupFrom(dev.label, cur.setlist, before), tr(`${what.replace(/…$/, '')}: conteúdo anterior`, `${what.replace(/…$/, '')}: previous content`)) : null
+      throw new Error(`${(e as Error).message}${kept === null ? '' : kept ? tr(' (o conteúdo anterior está em Backups recentes)', ' (the previous content is in Recent backups)') : tr(' (o conteúdo anterior foi baixado como backup)', ' (the previous content was downloaded as a backup)')}`)
     } finally { await afterLibrary(touched).catch(() => {}) }
   })
   const renameP = (i: number, name: string) => {
@@ -476,9 +483,9 @@ function Editor({ dev }: { dev: HxDevice }) {
   }
   const pasteP = async (i: number) => {
     if (!cur || !clip || !guardCurrent([i])) return
-    if (!isEmptySlot(i) && !await ask.confirm({ title: tr(`Colar em ${presetLabel(i)}?`, `Paste into ${presetLabel(i)}?`), body: tr(`"${list[i]?.name}" é substituído por "${clip.name}". Antes, o app baixa um backup dele.`, `"${list[i]?.name}" is replaced by "${clip.name}". The app downloads a backup of it first.`), confirm: tr('Colar', 'Paste') })) return
+    if (!isEmptySlot(i) && !await ask.confirm({ title: tr(`Colar em ${presetLabel(i)}?`, `Paste into ${presetLabel(i)}?`), body: tr(`"${list[i]?.name}" é substituído por "${clip.name}". Antes, o app guarda um backup dele em Backups recentes.`, `"${list[i]?.name}" is replaced by "${clip.name}". The app keeps a backup of it in Recent backups first.`), confirm: tr('Colar', 'Paste') })) return
     libraryTask(tr('Colando…', 'Pasting…'), [i], async () => {
-      await keepCopies([i])
+      await keepCopies([i], tr(`Antes de colar em ${presetLabel(i)}`, `Before pasting into ${presetLabel(i)}`))
       await pastePreset(dev, cur.setlist, i, clip)
       return tr(`"${clip.name}" colado em ${presetLabel(i)}, conferido byte a byte.`, `"${clip.name}" pasted into ${presetLabel(i)}, verified byte for byte.`)
     })
@@ -488,18 +495,18 @@ function Editor({ dev }: { dev: HxDevice }) {
     const a = swapFrom
     setSwapFrom(null)
     if (a === i || !guardCurrent([a, i])) return
-    if (!await ask.confirm({ title: tr(`Trocar ${presetLabel(a)} e ${presetLabel(i)} de lugar?`, `Swap ${presetLabel(a)} and ${presetLabel(i)}?`), body: tr(`"${list[a]?.name}" vai para ${presetLabel(i)} e "${list[i]?.name}" para ${presetLabel(a)}. Antes, o app baixa um backup dos dois.`, `"${list[a]?.name}" goes to ${presetLabel(i)} and "${list[i]?.name}" to ${presetLabel(a)}. The app downloads a backup of both first.`), confirm: tr('Trocar', 'Swap') })) return
+    if (!await ask.confirm({ title: tr(`Trocar ${presetLabel(a)} e ${presetLabel(i)} de lugar?`, `Swap ${presetLabel(a)} and ${presetLabel(i)}?`), body: tr(`"${list[a]?.name}" vai para ${presetLabel(i)} e "${list[i]?.name}" para ${presetLabel(a)}. Antes, o app guarda um backup dos dois em Backups recentes.`, `"${list[a]?.name}" goes to ${presetLabel(i)} and "${list[i]?.name}" to ${presetLabel(a)}. The app keeps a backup of both in Recent backups first.`), confirm: tr('Trocar', 'Swap') })) return
     libraryTask(tr('Trocando de lugar…', 'Swapping…'), [a, i], async () => {
-      await keepCopies([a, i])
+      await keepCopies([a, i], tr(`Antes de trocar ${presetLabel(a)} e ${presetLabel(i)}`, `Before swapping ${presetLabel(a)} and ${presetLabel(i)}`))
       await swapPresets(dev, cur.setlist, a, i)
       return tr(`${presetLabel(a)} e ${presetLabel(i)} trocados de lugar, conferidos byte a byte.`, `${presetLabel(a)} and ${presetLabel(i)} swapped, verified byte for byte.`)
     })
   }
   const clearP = async (i: number) => {
     if (!cur || !guardCurrent([i])) return
-    if (!await ask.confirm({ title: tr(`Apagar ${presetLabel(i)} "${list[i]?.name}"?`, `Delete ${presetLabel(i)} "${list[i]?.name}"?`), body: tr('O lugar fica vazio. Antes, o app baixa um backup dele.', 'The slot becomes empty. The app downloads a backup of it first.'), confirm: tr('Apagar', 'Delete'), danger: true })) return
+    if (!await ask.confirm({ title: tr(`Apagar ${presetLabel(i)} "${list[i]?.name}"?`, `Delete ${presetLabel(i)} "${list[i]?.name}"?`), body: tr('O lugar fica vazio. Antes, o app guarda um backup dele em Backups recentes.', 'The slot becomes empty. The app keeps a backup of it in Recent backups first.'), confirm: tr('Apagar', 'Delete'), danger: true })) return
     libraryTask(tr('Apagando…', 'Deleting…'), [i], async () => {
-      await keepCopies([i])
+      await keepCopies([i], tr(`Antes de apagar ${presetLabel(i)}`, `Before deleting ${presetLabel(i)}`))
       await clearPreset(dev, cur.setlist, i)
       return tr(`${presetLabel(i)} apagado.`, `${presetLabel(i)} deleted.`)
     })
@@ -520,9 +527,9 @@ function Editor({ dev }: { dev: HxDevice }) {
       made = fromHlx(JSON.parse(await file.text()), catalog, fw)
     } catch (e) { setErr(tr(`Não deu para ler ${file.name}: ${(e as Error).message}`, `Could not read ${file.name}: ${(e as Error).message}`)); return }
     const target = list[i]?.name ?? ''
-    if (!await ask.confirm({ title: tr(`Importar "${made.name}" em ${presetLabel(i)}?`, `Import "${made.name}" into ${presetLabel(i)}?`), body: isEmptySlot(i) ? tr('O lugar está vazio.', 'The slot is empty.') : tr(`Substitui "${target}". Antes, o app baixa um backup dele.`, `Replaces "${target}". The app downloads a backup of it first.`), confirm: tr('Importar', 'Import') })) return
+    if (!await ask.confirm({ title: tr(`Importar "${made.name}" em ${presetLabel(i)}?`, `Import "${made.name}" into ${presetLabel(i)}?`), body: isEmptySlot(i) ? tr('O lugar está vazio.', 'The slot is empty.') : tr(`Substitui "${target}". Antes, o app guarda um backup dele em Backups recentes.`, `Replaces "${target}". The app keeps a backup of it in Recent backups first.`), confirm: tr('Importar', 'Import') })) return
     libraryTask(tr('Importando…', 'Importing…'), [i], async () => {
-      await keepCopies([i])
+      await keepCopies([i], tr(`Antes de importar .hlx em ${presetLabel(i)}`, `Before importing .hlx into ${presetLabel(i)}`))
       await pastePreset(dev, cur.setlist, i, { doc: made.doc, name: made.name, from: -1 })
       return tr(`"${made.name}" importado em ${presetLabel(i)}, conferido byte a byte.${made.notes.length ? ` Ficou de fora: ${made.notes.join('; ')}.` : ''}`,
         `"${made.name}" imported into ${presetLabel(i)}, verified byte for byte.${made.notes.length ? ` Left out: ${made.notes.join('; ')}.` : ''}`)
@@ -647,6 +654,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   const [globalsOpen, setGlobalsOpen] = useState(false)
   const [testsOpen, setTestsOpen] = useState(false)
   const [restoring, setRestoring] = useState<Backup | null>(null)
+  const [recentOpen, setRecentOpen] = useState(false)
   const pickBackup = async (f: File | undefined) => {
     if (!f) return
     try { setRestoring(await readBackupFile(f)) } catch (e) { setErr((e as Error).message) }
@@ -658,7 +666,7 @@ function Editor({ dev }: { dev: HxDevice }) {
       await flush.current()
       if (safety && cur) {
         const now = await makeBackup(dev, cur.setlist, list, (d, t) => setBusy(tr(`Backup de segurança: ${d} de ${t}…`, `Safety backup: ${d} of ${t}…`)))
-        downloadBackup(now)
+        await stash(now, tr('Antes de restaurar um backup', 'Before restoring a backup'))
       }
       quietUntil.current = Date.now() + 60000
       const res = await restore(dev, b, indexes, (d, t) => setBusy(tr(`Restaurando: ${d} de ${t}…`, `Restoring: ${d} of ${t}…`)))
@@ -846,6 +854,7 @@ function Editor({ dev }: { dev: HxDevice }) {
     { header: 'Setlist' },
     { label: tr('Fazer backup', 'Back up'), icon: 'archive', onSelect: backup, disabled: !list.length },
     { label: tr('Restaurar backup…', 'Restore backup…'), icon: 'restore', onSelect: () => restoreInput.current?.click() },
+    { label: tr('Backups recentes…', 'Recent backups…'), icon: 'archive', onSelect: () => setRecentOpen(true) },
     { label: tr('Exportar setlist (.hls)', 'Export setlist (.hls)'), icon: 'download', onSelect: exportHls, disabled: !catalog || !list.length, hint: !catalog ? tr('precisa do catálogo', 'needs the catalog') : undefined },
     { label: tr('Importar setlist (.hls)…', 'Import setlist (.hls)…'), icon: 'upload', onSelect: () => hlsInput.current?.click(), disabled: !catalog || demo, hint: !catalog ? tr('precisa do catálogo', 'needs the catalog') : undefined },
     { sep: true },
@@ -1041,6 +1050,10 @@ function Editor({ dev }: { dev: HxDevice }) {
 
       {globalsOpen && <GlobalSettings dev={dev} hxtra={hxtra} onClose={() => setGlobalsOpen(false)} />}
       {testsOpen && <HardwareTests dev={dev} onClose={() => setTestsOpen(false)} onDone={reloadAll} />}
+      {recentOpen && (
+        <RecentBackups label={presetLabel} onClose={() => setRecentOpen(false)}
+          onRestore={b => { setRecentOpen(false); setRestoring(b) }} />
+      )}
       {restoring && cur && (
         <RestoreDialog backup={restoring} current={list} device={dev.label} setlist={cur.setlist} label={presetLabel}
           onCancel={() => setRestoring(null)} onRestore={(idx, safety) => doRestore(restoring, idx, safety)} />

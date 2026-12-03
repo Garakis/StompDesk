@@ -63,7 +63,7 @@ export function RestoreDialog({ backup, current, device, setlist, label, onResto
             )
           })}
         </ul>
-        <label className="small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> {tr('Baixar antes um backup do estado atual (recomendado)', 'Download a backup of the current state first (recommended)')}</label>
+        <label className="small"><input type="checkbox" checked={safety} onChange={e => setSafety(e.target.checked)} /> {tr('Guardar antes um backup do estado atual em Backups recentes (recomendado)', 'Keep a backup of the current state in Recent backups first (recommended)')}</label>
         <p className="small">
           {tr('Grava', 'Writes')} <b>{picked.size}</b> preset{picked.size === 1 ? '' : 's'} {tr('na memória da pedaleira, por cima do que estiver nesses slots.', 'to the unit\'s memory, over whatever is in those slots.')}
           {' '}{tr('Cada slot é lido de volta e conferido byte a byte. O preset ativo e as edições não salvas dele não mudam.', 'Each slot is read back and checked byte by byte. The active preset and its unsaved edits don\'t change.')}
