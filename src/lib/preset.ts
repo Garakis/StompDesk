@@ -326,6 +326,20 @@ export function setJunctionAttach(p: Preset, which: 'split' | 'join', attach: nu
   junctionBody(p, which)?.set(13, attach)
 }
 
+/**
+ * Another kind of split (Y, A/B, crossover, dynamic): the split's model and its knobs at the new
+ * model's defaults, in the form the junction keeps them ({2 count, 3 count, 4 values}, as .hlx import
+ * writes them and the unit's own presets hold). Written through the edit buffer like the other
+ * junction edits.
+ */
+export function setSplitModel(p: Preset, model: { num: number; params: { def?: number | boolean; valueType?: number }[] }) {
+  const b = junctionBody(p, 'split')
+  if (!b) return
+  const vals: MP[] = model.params.map(q => q.valueType === 2 ? Boolean(q.def) : q.valueType === 0 ? Math.round(Number(q.def ?? 0)) : new F32(Number(q.def ?? 0)))
+  b.set(8, model.num)
+  b.set(7, new Map<MP, MP>([[2, vals.length], [3, vals.length], [4, vals]]))
+}
+
 export function setJunctionParam(p: Preset, which: 'split' | 'join', k: number, value: number | boolean) {
   const vals = get(junctionBody(p, which)?.get(7), 4)
   if (Array.isArray(vals) && k < vals.length) vals[k] = typedParam(vals[k], value)

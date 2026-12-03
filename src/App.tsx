@@ -16,7 +16,7 @@ import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
 import {
-  clearSlot, decodePreset, readJunctions, setJunctionAttach, setJunctionParam, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, readBypassControllers, ccToVirtualFs, VIRTUAL_FS_CC, setEnabled, setParam, typedParam,
+  clearSlot, decodePreset, readJunctions, setJunctionAttach, setJunctionParam, setSplitModel, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, readBypassControllers, ccToVirtualFs, VIRTUAL_FS_CC, setEnabled, setParam, typedParam,
   CONTROL_SOURCES, SRC_MIDI, type ControllerAssignment,
   type Block, type Preset,
 } from './lib/preset'
@@ -844,7 +844,9 @@ function Editor({ dev }: { dev: HxDevice }) {
               <JunctionPanel which={junctionSel} preset={preset} blocks={blocks}
                 model={id => (id !== undefined ? catalog?.models[id] : undefined)}
                 onAttach={(w, a) => edit(p => setJunctionAttach(p, w, a))}
-                onParam={(w, k, v) => edit(p => setJunctionParam(p, w, k, v))} />
+                onParam={(w, k, v) => edit(p => setJunctionParam(p, w, k, v))}
+                splitModels={catalog ? Object.values(catalog.models).filter(x => x.symbol.startsWith('HD2_AppDSPFlowSplit')).sort((a, b) => a.num - b.num) : undefined}
+                onSplitModel={x => edit(p => setSplitModel(p, x))} />
             )}
             {tab === 'block' && !junctionSel && (selected && !selected.empty ? (
               <Inspector key={`${selected.index}-${selected.modelId}`} block={selected} label={labels.label(selected.modelId)}
@@ -1203,8 +1205,9 @@ function blockStyle(color: string | undefined, kind?: number): React.CSSProperti
  * The split or the join: where path B leaves or comes back (written through the edit buffer, as
  * checked on a unit) and the junction's own knobs.
  */
-function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
+function JunctionPanel({ which, preset, blocks, model, onAttach, onParam, splitModels, onSplitModel }: {
   which: 'split' | 'join'; preset: Preset; blocks: Block[]; model: (id?: number) => ModelDef | undefined
+  splitModels?: ModelDef[]; onSplitModel?: (m: ModelDef) => void
   onAttach: (w: 'split' | 'join', attach: number) => void; onParam: (w: 'split' | 'join', k: number, v: number | boolean) => void
 }) {
   const j = readJunctions(preset)
@@ -1224,7 +1227,15 @@ function JunctionPanel({ which, preset, blocks, model, onAttach, onParam }: {
       <div className="insp-head">
         <span className={'junction static' + (which === 'split' ? '' : ' join')} />
         <span className="rename static">{which === 'split' ? 'Split' : 'Join'}</span>
-        <span className="insp-meta">{m?.name ?? m?.symbol ?? ''}</span>
+        {which === 'split' && splitModels?.length && onSplitModel ? (
+          <label className="mini-select" title={tr('Como o sinal se divide entre os caminhos A e B', 'How the signal divides between Paths A and B')}>
+            <span>{tr('Tipo', 'Type')}</span>
+            <select value={me.model ?? ''} onChange={ev => { const n = splitModels.find(x => x.num === Number(ev.target.value)); if (n) onSplitModel(n) }}>
+              {splitModels.map(x => <option key={x.num} value={x.num}>{x.name.replace(/^Split /, '')}</option>)}
+              {!splitModels.some(x => x.num === me.model) && <option value={me.model ?? ''}>{m?.name ?? me.model}</option>}
+            </select>
+          </label>
+        ) : <span className="insp-meta">{m?.name ?? m?.symbol ?? ''}</span>}
         <div className="spacer" />
         <label className="mini-select" title={which === 'split' ? tr('Onde o caminho B sai do A', 'Where Path B leaves Path A') : tr('Onde o caminho B volta para o A', 'Where Path B rejoins Path A')}>
           <span>{which === 'split' ? tr('Sai antes de', 'Leaves before') : tr('Volta antes de', 'Rejoins before')}</span>

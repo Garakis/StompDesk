@@ -197,3 +197,8 @@ O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
 - **Capturas NAM** são User IRs com cabeçalho `0.5, -0.5, 3.0, 2^e, 1871/1024, 10^(-input_level_dbu/20), 10^((-18 - loudness)/20), 0` (`nam_lite.ir_samples`). No slot 3 da unidade de teste: 15,0 dBu e loudness -10,1 dB.
 - **NAM A2 Lite** fica no modelo 555 com os dez valores do Xenomorph Fuzz Mono, na ordem do preset: Input (Gain, 0 dB em 0,5, passos de 0,4 dB), Treble, Output (Level, ganho 4k²), Polarity (Clipping), Bass, Mid, Model (MinFreq, o slot de IR 1..128), Mid Freq (MaxFreq, 150 a 3000 Hz), Q (WaveShape: 0,7, 1,4, 2,8) e High Cut (Sensitivity, 1,0 = desligado). Conferido num preset da unidade (captura 3, knobs no centro, Q 0,7, High Cut desligado).
 - **Knobs extras:** num preset da unidade o Deluxe Comp guarda 10 valores, os 7 dele mais Mtr Position, Mtr Direction e Mtr Size. Os do FX Loop, Return, Noise Gate e o Metronome (modelo 181) vêm das fontes do HXtra e ainda não foram vistos num preset.
+
+## Tipo do split e importação (2026-12-02)
+
+- **Tipo do split:** os modelos são 256 A/B (`RouteTo`, `bypass`), 257 Y (`BalanceA`, `BalanceB`, `bypass`), 258 Crossover (`Frequency`, `Reverse`, `bypass`) e 563 Dynamic (`Threshold`, `Attack`, `Decay`, `Reverse`, `bypass`). O app troca a chave 8 do split e põe os knobs do novo modelo no padrão em `{2 quantidade, 3 quantidade, 4 valores}`, pelo edit buffer. **Ainda não testado na pedaleira.**
+- **Importação de cab sozinho, looper e FX Loop:** segue recusada. Nenhum dos 49 `.hlx` da máquina de teste tem esses blocos, e o hxstompcontrol (o único projeto aberto consultado) não usa `@type`. Para fazer: um `.hlx` do HX Edit com cada um desses blocos.
