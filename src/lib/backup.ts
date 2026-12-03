@@ -18,6 +18,8 @@ export interface Backup {
   failed: { index: number; error: string }[]
   /** Slots cleared on the unit (no document to save). Optional: older backups don't have it. */
   empty?: number[]
+  /** Where the presets came from when not a StompDesk backup (an HX Edit .hls). Not saved. */
+  source?: string
 }
 
 function base64(b: Uint8Array) {

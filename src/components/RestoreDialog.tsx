@@ -21,12 +21,22 @@ export function RestoreDialog({ backup, current, device, setlist, label, onResto
   return (
     <div className="modal-bg" onClick={onCancel}>
       <div className="modal restore" onClick={e => e.stopPropagation()}>
-        <h3>{tr('Restaurar backup', 'Restore backup')}</h3>
-        <p className="muted small">
+        <h3>{backup.source ? tr('Importar setlist', 'Import setlist') : tr('Restaurar backup', 'Restore backup')}</h3>
+        {backup.source ? (
+          <p className="muted small">
+            {tr(`${backup.source}: ${backup.presets.length} presets. Cada um vai para o slot da mesma posição.`, `${backup.source}: ${backup.presets.length} presets. Each one goes into the slot at the same position.`)}
+          </p>
+        ) : <p className="muted small">
           {tr(`${backup.device}, setlist ${backup.setlist + 1}, feito em ${new Date(backup.created).toLocaleString(locale())}: ${backup.presets.length} presets.`,
             `${backup.device}, setlist ${backup.setlist + 1}, made on ${new Date(backup.created).toLocaleString(locale())}: ${backup.presets.length} presets.`)}
-        </p>
-        {(otherDevice || otherSetlist) && (
+        </p>}
+        {backup.failed.length > 0 && (
+          <details className="small">
+            <summary className="err">{tr(`${backup.failed.length} não podem ser importados e ficam de fora`, `${backup.failed.length} cannot be imported and are left out`)}</summary>
+            <ul>{backup.failed.map(f => <li key={f.index}><span className="num">{label(f.index)}</span> {f.error}</li>)}</ul>
+          </details>
+        )}
+        {!backup.source && (otherDevice || otherSetlist) && (
           <p className="err small">
             {tr(`Atenção: este backup é ${otherDevice ? `de outra pedaleira (${backup.device})` : ''}${otherDevice && otherSetlist ? ' e ' : ''} ${otherSetlist ? `do setlist ${backup.setlist + 1}` : ''}. Ele volta para os mesmos slots de onde saiu.`,
               `Warning: this backup is ${otherDevice ? `from another unit (${backup.device})` : ''}${otherDevice && otherSetlist ? ' and ' : ''} ${otherSetlist ? `from setlist ${backup.setlist + 1}` : ''}. It goes back into the same slots it came from.`)}
@@ -61,7 +71,7 @@ export function RestoreDialog({ backup, current, device, setlist, label, onResto
         <div className="modal-actions">
           <button className="ghost" onClick={onCancel}>{tr('Cancelar', 'Cancel')}</button>
           <button className="primary" disabled={!picked.size} onClick={() => onRestore([...picked], safety)}>
-            {tr('Restaurar', 'Restore')} {picked.size}
+            {backup.source ? tr('Importar', 'Import') : tr('Restaurar', 'Restore')} {picked.size}
           </button>
         </div>
       </div>

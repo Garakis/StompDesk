@@ -11,6 +11,7 @@ import { GlobalSettings } from './components/GlobalSettings'
 import { Snapshots } from './components/Snapshots'
 import { downloadHlx, HX_STOMP_DEVICE, HX_STOMP_XL_DEVICE, toHlx } from './lib/hlx'
 import { fromHlx } from './lib/hlxImport'
+import { hlsFileName, makeHls, newPresetData, readHls, setlistToBackup } from './lib/hls'
 import { clearPreset, copyPreset, pastePreset, renamePreset, swapPresets, LibraryError, readSlotOrNull, type PresetClip } from './lib/library'
 import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
@@ -23,7 +24,7 @@ import {
 import { Mirror } from './components/Mirror'
 import { Remote } from './components/Remote'
 import { ModelPicker } from './components/ModelPicker'
-import { F32, get, num, type MP } from './lib/msgpack'
+import { F32, Str, get, num, type MP } from './lib/msgpack'
 import { useLabels } from './useLabels'
 import { Icon } from './ui/Icon'
 import { ask, contextMenu, MenuButton, OverlayHost, toast, type MenuItem } from './ui/overlay'
@@ -481,6 +482,46 @@ function Editor({ dev }: { dev: HxDevice }) {
     })
   }
 
+  // .hls, HX Edit's setlist file: export every slot (empty ones as HX Edit's "New Preset"), or import
+  // one through the restore dialog, each preset by the .hlx rules and checked byte by byte.
+  const hlsInput = useRef<HTMLInputElement>(null)
+  const exportHls = () => {
+    if (!cur || !catalog || !list.length) return
+    task(tr('Exportando setlist…', 'Exporting setlist…'), async () => {
+      await flush.current()
+      const device = dev.label.includes('XL') ? HX_STOMP_XL_DEVICE : HX_STOMP_DEVICE
+      const s7 = decodePreset(await dev.getPresetBlob()).sections.get(7) ?? null
+      const fw = num(get(s7, 35)) ?? 0, build = (() => { const b = get(s7, 37); return b instanceof Str ? b.text.replace(/\0.*$/s, '') : '' })()
+      const out: Record<string, unknown>[] = [], skipped: string[] = []
+      for (const [k, p] of list.entries()) {
+        setBusy(tr(`Exportando setlist: ${k} de ${list.length}…`, `Exporting setlist: ${k} of ${list.length}…`))
+        const doc = await readSlotOrNull(dev, cur.setlist, p.index)
+        if (!doc) { out.push(newPresetData(device, fw, build)); continue }
+        const r = toHlx(decodePreset(doc), catalog, p.name.trim(), device)
+        if (r.skipped.length) skipped.push(`${presetLabel(p.index)}: ${r.skipped.join(', ')}`)
+        out.push((r.doc as { data: Record<string, unknown> }).data)
+      }
+      const name = dev.label.replace(/\s+\(.*\)$/, '') || 'HX Stomp'
+      const text = await makeHls(name, out as never, device, fw, build)
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      const a = Object.assign(document.createElement('a'), { href: url, download: hlsFileName(`${name} setlist ${new Date().toISOString().slice(0, 10)}`) })
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 5000)
+      setNote(tr(`Setlist exportado como .hls (${out.length} presets).${skipped.length ? ` Ficou de fora: ${skipped.join('; ')}.` : ''}`,
+        `Setlist exported as .hls (${out.length} presets).${skipped.length ? ` Left out: ${skipped.join('; ')}.` : ''}`))
+    })
+  }
+  const importHls = async (f: File | undefined) => {
+    if (!f || !cur || !catalog) return
+    try {
+      const s = await readHls(await f.text())
+      const fw = num(get(decodePreset(await dev.getPresetBlob()).sections.get(7) ?? null, 35))
+      const b = setlistToBackup(s, catalog, fw ?? 0x03800000, dev.label, cur.setlist, list.length || 126)
+      b.source = `${f.name} (HX Edit .hls)`
+      setRestoring(b)
+    } catch (e) { setErr(tr(`Não deu para ler ${f.name}: ${(e as Error).message}`, `Could not read ${f.name}: ${(e as Error).message}`)) }
+  }
+
   const select = (i: number) => task(tr('Trocando de preset…', 'Changing preset…'), async () => {
     if (!cur) return
     clearTimeout(pushTimer.current)                     // the unit drops unsaved edits on a preset change anyway
@@ -743,6 +784,8 @@ function Editor({ dev }: { dev: HxDevice }) {
     { header: 'Setlist' },
     { label: tr('Fazer backup', 'Back up'), icon: 'archive', onSelect: backup, disabled: !list.length },
     { label: tr('Restaurar backup…', 'Restore backup…'), icon: 'restore', onSelect: () => restoreInput.current?.click() },
+    { label: tr('Exportar setlist (.hls)', 'Export setlist (.hls)'), icon: 'download', onSelect: exportHls, disabled: !catalog || !list.length, hint: !catalog ? tr('precisa do catálogo', 'needs the catalog') : undefined },
+    { label: tr('Importar setlist (.hls)…', 'Import setlist (.hls)…'), icon: 'upload', onSelect: () => hlsInput.current?.click(), disabled: !catalog || demo, hint: !catalog ? tr('precisa do catálogo', 'needs the catalog') : undefined },
     { sep: true },
     { header: tr('Pedaleira', 'Unit') },
     { label: 'Global Settings', icon: 'sliders', onSelect: () => setGlobalsOpen(true) },
@@ -917,6 +960,7 @@ function Editor({ dev }: { dev: HxDevice }) {
       )}
 
       <input ref={hlxInput} type="file" accept=".hlx,application/json" hidden onChange={e => { importHlx(e.target.files?.[0]); e.target.value = '' }} />
+      <input ref={hlsInput} type="file" accept=".hls,application/json" hidden onChange={e => { importHls(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={restoreInput} type="file" accept=".json,application/json" hidden onChange={e => { pickBackup(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={irInput} type="file" accept=".wav,.nam,audio/wav,audio/x-wav" hidden onChange={e => { uploadIR(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={catalogInput} type="file" hidden multiple {...({ webkitdirectory: '' } as Record<string, string>)} onChange={e => { loadCatalog(e.target.files); e.target.value = '' }} />

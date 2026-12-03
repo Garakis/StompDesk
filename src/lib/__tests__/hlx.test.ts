@@ -144,3 +144,35 @@ describe('.hlx on a unit with HXtra', () => {
     expect(comp.params.slice(7)).toEqual([0, 0, 0])
   })
 })
+
+describe('.hls (HX Edit setlist)', () => {
+  it('computes zlib\'s CRC-32', async () => {
+    const { crc32 } = await import('../hls')
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926)
+  })
+  it('packs and unpacks a setlist, and turns it into a backup the restore writes', async () => {
+    const { makeHls, readHls, setlistToBackup, newPresetData } = await import('../hls')
+    const cat = catalog()
+    const data = (toHlx(preset(), cat, 'Teste').doc as any).data  // eslint-disable-line @typescript-eslint/no-explicit-any
+    const text = await makeHls('HX Stomp', [data, newPresetData(2162694, 0x03800000, 'v3.80')], 2162694, 0x03800000, 'v3.80')
+    const f = JSON.parse(text)
+    expect(f.schema).toBe('L6Setlist')
+    expect(f.compression.type).toBe('zlib')
+    const s = await readHls(text)
+    expect(s.presets).toHaveLength(2)
+    expect(s.presets[0].tone).toEqual(data.tone)
+    const b = setlistToBackup(s, cat, 0x03800000, 'HX Stomp', 0, 126)
+    expect(b.failed).toEqual([])
+    expect(b.presets.map(p => [p.index, p.name])).toEqual([[0, 'Teste'], [1, 'New Preset']])
+    const one = Uint8Array.from(atob(b.presets[0].l6helix), c => c.charCodeAt(0))
+    expect(one).toEqual(fromHlx({ data: s.presets[0] } as never, cat).doc)          // the setlist's build, not the preset's
+    expect(readBlocks(decodePreset(Uint8Array.from(atob(b.presets[1].l6helix), c => c.charCodeAt(0)))).filter(x => !x.empty)).toEqual([])
+  })
+  it('refuses a file whose CRC does not match', async () => {
+    const { makeHls, readHls, HlsError } = await import('../hls')
+    const f = JSON.parse(await makeHls('X', [], 2162694, 0, ''))
+    f.compression.crc32 ^= 1
+    await expect(readHls(JSON.stringify(f))).rejects.toBeInstanceOf(HlsError)
+    await expect(readHls('{"schema":"L6Preset"}')).rejects.toBeInstanceOf(HlsError)
+  })
+})
