@@ -80,7 +80,7 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
     const c = color(b.modelId) ?? '#8a8a92'
     const g = group(b.modelId)
     const sy = symbol(b.modelId), nm = label(b.modelId)
-    const icon: IconName = sy?.startsWith('HD2_ImpulseResponse') ? 'catIr' : sy === 'HD2_DistXenomorphFuzzMono' && /NAM/.test(nm) ? 'catNam'
+    const icon: IconName = b.looper ? 'catLooper' : sy?.startsWith('HD2_ImpulseResponse') ? 'catIr' : sy === 'HD2_DistXenomorphFuzzMono' && /NAM/.test(nm) ? 'catNam'
       : sy === 'HD2_ClickMetronomeMono' ? 'catClick' : (g && GROUP_ICON[g]) || 'catBlock'
     return (
       <div key={b.index} className={'block' + (sel === b.index ? ' sel' : '') + (!b.enabled ? ' off' : '') + (drag === b.index ? ' lifted' : '')}

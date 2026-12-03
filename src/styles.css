@@ -206,6 +206,9 @@ button.link { background: none; border: none; padding: 0; color: var(--hi); text
 .power.on { color: var(--hi); border-color: color-mix(in srgb, var(--c) 60%, #000); background: color-mix(in srgb, var(--c) 22%, #18181b); }
 .power.on .icon { color: var(--c); }
 .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 28px; }
+fieldset.params { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.params:disabled { opacity: .7; }
+.looper-note { margin: 0 0 12px; }
 .param { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .param-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
 .pl { color: var(--text2); font-size: 12px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

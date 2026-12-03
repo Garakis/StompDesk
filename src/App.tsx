@@ -38,6 +38,9 @@ import { convertNam } from './lib/nam'
 import { samplesMd5 } from './lib/md5'
 import { catalogFromFiles, clearCatalog, fetchLocalCatalog, formatValue, loadSavedCatalog, saveCatalog, type Catalog, type ModelDef, type ParamDef } from './lib/catalog'
 
+/** The looper's grey, as HX Edit draws the Looper category. */
+const LOOPER_COLOR = '#989898'
+
 type Led = { rgb: string; mode: number }
 
 export default function App() {
@@ -169,6 +172,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   }
   const color = (id?: number) => {
     const m = id === undefined ? undefined : catalog?.models[id]
+    if (m && /^HD2_Looper/.test(m.symbol)) return LOOPER_COLOR
     return m?.group ? catalog?.categories[m.group]?.color : undefined
   }
 
@@ -282,7 +286,7 @@ function Editor({ dev }: { dev: HxDevice }) {
   }, [dev])
 
   const editParam = (object: number, index: number, value: number | boolean, sub: 0 | 1 = 0) => {
-    if (!preset) return
+    if (!preset || blocks.find(b => b.index === object)?.looper) return   // the looper's knobs: not checked on a unit yet
     remember(`p${object}:${sub}:${index}`)
     setParam(preset, object, index, value, sub)
     setPreset({ ...preset })
@@ -864,8 +868,8 @@ function Editor({ dev }: { dev: HxDevice }) {
 
   const blockMenu = (b: Block): MenuItem[] => [
     { label: b.enabled ? tr('Desligar', 'Turn off') : tr('Ligar', 'Turn on'), icon: 'power', hint: tr('duplo clique', 'double-click'), onSelect: () => toggleBlock(b) },
-    { label: tr('Trocar modelo…', 'Change model…'), icon: 'swap', onSelect: () => setPicking({ index: b.index, current: b.modelId, cab: b.paired ? b.cabId : undefined }), disabled: !catalog },
-    { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: () => saveFavorite(b) },
+    { label: tr('Trocar modelo…', 'Change model…'), icon: 'swap', onSelect: () => setPicking({ index: b.index, current: b.modelId, cab: b.paired ? b.cabId : undefined }), disabled: !catalog || b.looper },
+    { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: () => saveFavorite(b), disabled: b.looper },
     ...(preset && inSnapshots(preset, b.index) !== undefined ? [{
       label: tr('Liga/desliga pelos snapshots', 'Bypass follows snapshots'), icon: (inSnapshots(preset, b.index) ? 'check' : 'x') as IconName,
       hint: inSnapshots(preset, b.index) ? tr('sim', 'yes') : tr('não', 'no'),
@@ -965,14 +969,14 @@ function Editor({ dev }: { dev: HxDevice }) {
               <Inspector key={`${selected.index}-${selected.modelId}`} block={selected} label={labels.label(selected.modelId)}
                 color={color(selected.modelId)} defs={selected.modelId !== undefined ? catalog?.models[selected.modelId]?.params : undefined}
                 symbol={selected.modelId !== undefined ? catalog?.models[selected.modelId]?.symbol : undefined}
-                group={selected.modelId !== undefined ? catalog?.models[selected.modelId]?.group : undefined}
+                group={selected.looper ? 'Looper' : selected.modelId !== undefined ? catalog?.models[selected.modelId]?.group : undefined}
                 onRename={n => labels.rename(selected.modelId!, n)}
                 onParam={(k, v) => editParam(selected.index, k, v)}
-                ctl={ctlHandlers(selected.index, 0, selected.params)}
+                ctl={selected.looper ? undefined : ctlHandlers(selected.index, 0, selected.params)}
                 cabCtl={ctlHandlers(selected.index, 1, selected.cabParams)}
                 onToggle={() => toggleBlock(selected)}
-                onFavorite={() => saveFavorite(selected)}
-                onSwap={catalog ? () => setPicking({ index: selected.index, current: selected.modelId, cab: selected.paired ? selected.cabId : undefined }) : undefined}
+                onFavorite={selected.looper ? undefined : () => saveFavorite(selected)}
+                onSwap={catalog && !selected.looper ? () => setPicking({ index: selected.index, current: selected.modelId, cab: selected.paired ? selected.cabId : undefined }) : undefined}
                 cabName={selected.paired ? labels.label(selected.cabId) : undefined}
                 cabDefs={selected.paired && selected.cabId !== undefined ? catalog?.models[selected.cabId]?.params : undefined}
                 onCabParam={(k, v) => editParam(selected.index, k, v, 1)}
@@ -1094,13 +1098,13 @@ function Inspector({ block, label, color, defs, symbol, group, onRename, onParam
   cabName?: string; cabDefs?: ParamDef[]; onCabParam: (k: number, v: number | boolean) => void
   onSwapCab?: () => void; onRemoveCab?: () => void
   footswitch?: number; onFootswitch: (fs: number | null) => void; virtualFs?: boolean
-  ctl: CtlHandlers; cabCtl: CtlHandlers; onFavorite: () => void
+  ctl?: CtlHandlers; cabCtl: CtlHandlers; onFavorite?: () => void
   top?: React.ReactNode
 }) {
   const [name, setName] = useState(label)
   const menu = (): MenuItem[] => [
     ...(onSwap ? [{ label: tr('Trocar modelo…', 'Change model…'), icon: 'swap' as const, onSelect: onSwap }] : []),
-    { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: onFavorite },
+    ...(onFavorite ? [{ label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star' as const, onSelect: onFavorite }] : []),
     ...(onSwapCab ? [{ sep: true } as const, { label: tr('Trocar cab…', 'Change cab…'), icon: 'swap' as const, onSelect: onSwapCab }] : []),
     ...(onRemoveCab ? [{ label: tr('Tirar o cab', 'Remove the cab'), icon: 'x' as const, onSelect: onRemoveCab }] : []),
     { sep: true },
@@ -1133,10 +1137,11 @@ function Inspector({ block, label, color, defs, symbol, group, onRename, onParam
         <MenuButton owner="inspector" title={tr('Opções do bloco', 'Block options')} items={menu} />
       </div>
       {top}
-      <div className="params">
+      {block.looper && <p className="muted small looper-note">{tr('Os knobs e o modelo do looper só são mostrados: editar pela pedaleira ainda não foi testado. Ligar, desligar, mover e remover funcionam.', 'The looper\'s knobs and model are shown only: editing them on the unit is not tested yet. Turning it on or off, moving and removing work.')}</p>}
+      <fieldset className="params" disabled={block.looper}>
         {block.params.map((v, k) => <Param key={k} k={k} v={v} def={defs?.[k]} onChange={x => onParam(k, x)} ctl={ctl} />)}
         {!block.params.length && <p className="muted">{tr('Este bloco não tem parâmetros.', 'This block has no parameters.')}</p>}
-      </div>
+      </fieldset>
       {block.paired && (
         <div className="cab-part">
           <div className="sub-head">Cab <b>{cabName}</b></div>

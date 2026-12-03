@@ -49,6 +49,7 @@ const PATHS: Record<string, string> = {
   catVolume: 'M2.5 6h2.5L8.5 3v10L5 10H2.5z M11 6a3 3 0 0 1 0 4 M12.8 4.3a5.5 5.5 0 0 1 0 7.4',
   catLoop: 'M2 6h10l-2.2-2.2 M14 10H4l2.2 2.2',
   catIr: 'M1.5 12h3l1.5-9 1.5 9h7',
+  catLooper: 'M13 8a5 5 0 1 1-1.5-3.6 M12 1.8v2.8H9.2',
   catBlock: 'M4 4h8v8H4z',
   catNam: 'M3 4.5h.01 M3 11.5h.01 M8 3h.01 M8 8h.01 M8 13h.01 M13 8h.01 M3 4.5L8 3 M3 4.5L8 8 M3 11.5L8 8 M3 11.5L8 13 M8 3L13 8 M8 8h5 M8 13l5-5',
   catClick: 'M5.5 2.5h5l2.5 11h-10z M8 11L11 4.5 M4 10.5h8',

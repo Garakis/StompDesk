@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { buildCatalog } from '../catalog'
 import { fromHlx, HlxError } from '../hlxImport'
 import { toHlx } from '../hlx'
-import { decodePreset, blockList } from '../preset'
+import { decodePreset, blockList, readBlocks, setParam, setEnabled } from '../preset'
 import { F32, type MP } from '../msgpack'
 
 function catalog() {
@@ -141,5 +141,34 @@ describe('.hlx import: looper', () => {
     const tone = (toHlx(decodePreset(fromHlx(f, cat).doc), cat, 'X').doc.data as any).tone  // eslint-disable-line @typescript-eslint/no-explicit-any
     expect([tone.dsp0.block0['@type'], tone.dsp0.block0['@model'], tone.dsp0.block0['@stereo'], tone.dsp0.block0.Overdub]).toEqual([6, 'HD2_LooperOneSwitch', true, 0.5])
     expect(tone.footswitch.dsp0.block0['@fs_index']).toBe(3)
+  })
+})
+
+describe('editor: looper', () => {
+  const lp = { '@model': 'HD2_LooperOneSwitch', '@type': 6, '@stereo': false, Playback: 0, Overdub: 0.5, lowCut: 20, highCut: 20000, '@enabled': false }
+  it('reads the model from key 8 and the four knobs from key 7', () => {
+    const cat = catalog()
+    const b = readBlocks(decodePreset(fromHlx(file(lp), cat).doc)).find(x => !x.empty)!
+    expect([b.looper, b.modelId, b.kind, b.enabled, b.path, b.slot]).toEqual([true, 504, 22, false, 0, 0])
+    expect(b.params.map(plain)).toEqual([0, 0.5, 20, 20000])
+    const m = cat.models[b.modelId!]
+    expect(m.name).toBe('1 Switch Looper')
+    expect(m.params.slice(0, b.params.length).map(d => d.id)).toEqual(['Playback', 'Overdub', 'lowCut', 'highCut'])
+  })
+  it('reads the stereo model and the on flag', () => {
+    const b = readBlocks(decodePreset(fromHlx(file({ ...lp, '@stereo': true, '@enabled': true }), catalog()).doc)).find(x => !x.empty)!
+    expect([b.looper, b.modelId, b.enabled]).toEqual([true, 505, true])
+  })
+  it('turns on and off in the preset, and refuses knob edits (not checked on a unit)', () => {
+    const p = decodePreset(fromHlx(file(lp), catalog()).doc)
+    setEnabled(p, 1, true)
+    expect(readBlocks(p)[0].enabled).toBe(true)
+    expect(() => setParam(p, 1, 1, 0.2)).toThrow()
+    expect(readBlocks(p)[0].params.map(plain)).toEqual([0, 0.5, 20, 20000])
+  })
+  it('leaves ordinary blocks unmarked', () => {
+    const fx = { '@model': 'HD2_FXLoopMono1', '@type': 7, '@trails': false, Send: 0, Return: 0, Mix: 1 }
+    const b = readBlocks(decodePreset(fromHlx(file(fx), catalog()).doc)).find(x => !x.empty)!
+    expect([b.looper, b.modelId]).toEqual([undefined, 141])
   })
 })

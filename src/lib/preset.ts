@@ -11,6 +11,8 @@ export const PATH_A_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8]
 export const PATH_B_SLOTS = [11, 12, 13, 14, 15, 16, 17, 18]
 export const EMPTY_TYPE = 8
 export const BLOCK_TYPE = 6
+/** The looper: a slot of its own kind, {8 model, 9 22, 10 on, 7 {2 4, 3 4, 4 knobs}}, with no key 24 (checked on a unit). */
+export const LOOPER_TYPE = 7
 
 export interface Preset {
   magic: MP
@@ -87,6 +89,8 @@ export interface Block {
   cabId?: number
   /** Amp+cab in one block (descriptor key 23): the cab's knobs are in body[12]. */
   paired?: boolean
+  /** A looper slot (key 19 = 7): model in body[8], knobs in body[7]. Editing it on the unit is not checked yet. */
+  looper?: boolean
   kind?: number
   enabled?: boolean
   params: MP[]
@@ -103,6 +107,18 @@ export function readBlocks(p: Preset): Block[] {
       const body = get(e, 20)
       if (type === EMPTY_TYPE || !(body instanceof Map)) {
         out.push({ index: i, path, slot, empty: true, params: [], cabParams: [] })
+        return
+      }
+      if (type === LOOPER_TYPE) {
+        const vals = get(body.get(7) ?? null, 4)
+        out.push({
+          index: i, path, slot, empty: false, looper: true,
+          modelId: num(body.get(8)),
+          kind: num(body.get(9)),
+          enabled: body.get(10) === true,
+          params: Array.isArray(vals) ? vals : [],
+          cabParams: [],
+        })
         return
       }
       const m = body.get(24)
