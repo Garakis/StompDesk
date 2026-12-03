@@ -153,7 +153,9 @@ button.link { background: none; border: none; padding: 0; color: var(--hi); text
 .wires { position: absolute; inset: 0; pointer-events: none; }
 .wires path { fill: none; stroke: #4a4a52; stroke-width: 1.5; }
 .wires path.ghost { stroke-dasharray: 4 4; stroke: #3a3a40; }
-.io-node { position: absolute; transform: translate(-50%, -50%); font-size: 9px; font-weight: 700; letter-spacing: .06em; color: var(--text3); background: var(--s1); border: 1.5px solid #4a4a52; border-radius: 6px; padding: 3px 4px; }
+.io-node { position: absolute; transform: translate(-50%, -50%); font-size: 9px; font-weight: 700; letter-spacing: .06em; color: var(--text3); background: var(--s1); border: 1.5px solid #4a4a52; border-radius: 6px; padding: 3px 4px; z-index: 2; cursor: pointer; line-height: 1.2; }
+.io-node:hover { color: var(--text); border-color: var(--text2); }
+.io-node.sel { color: var(--bg, #0f0f10); background: var(--hi); border-color: var(--hi); }
 .cell { position: absolute; border-radius: 10px; display: grid; place-items: center; color: transparent; }
 .cell.addable { cursor: pointer; }
 .cell.addable:hover { color: var(--text2); background: var(--s1); border: 1.5px dashed var(--text3); }

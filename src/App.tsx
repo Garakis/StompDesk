@@ -17,7 +17,7 @@ import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
 import {
-  clearSlot, decodePreset, readJunctions, setJunctionAttach, setJunctionParam, setSplitModel, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, readBypassControllers, ccToVirtualFs, VIRTUAL_FS_CC, setEnabled, setParam, typedParam,
+  clearSlot, decodePreset, readEndpoint, setEndpointParam, inSnapshots, setInSnapshots, type EndpointWhich, readJunctions, setJunctionAttach, setJunctionParam, setSplitModel, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, readBypassControllers, ccToVirtualFs, VIRTUAL_FS_CC, setEnabled, setParam, typedParam,
   CONTROL_SOURCES, SRC_MIDI, type ControllerAssignment,
   type Block, type Preset,
 } from './lib/preset'
@@ -26,7 +26,7 @@ import { Remote } from './components/Remote'
 import { ModelPicker } from './components/ModelPicker'
 import { F32, Str, get, num, type MP } from './lib/msgpack'
 import { useLabels } from './useLabels'
-import { Icon } from './ui/Icon'
+import { Icon, type IconName } from './ui/Icon'
 import { ask, contextMenu, MenuButton, OverlayHost, toast, type MenuItem } from './ui/overlay'
 import { tr, useLang, setLang, getLang } from './i18n'
 import { Library } from './components/Library'
@@ -183,6 +183,8 @@ function Editor({ dev }: { dev: HxDevice }) {
   const reload = useCallback(async () => {
     setReloads(n => n + 1)
     clearTimeout(pushTimer.current)          // an edit not sent yet belongs to the buffer being replaced
+    history.current = { undo: [], redo: [] }
+    setHistoryTick(n => n + 1)
     const c = await dev.current()
     const p = decodePreset(await dev.getPresetBlob())
     presetRef.current = p
@@ -215,9 +217,29 @@ function Editor({ dev }: { dev: HxDevice }) {
   const blocks = preset ? readBlocks(preset) : []
   const selected = blocks.find(b => b.index === sel) ?? null
 
+  // Undo and redo of edits to the loaded preset: each step keeps the document as it was before, and
+  // going back writes it whole through the edit buffer. Edits within a second of each other on the
+  // same thing (a knob being dragged) are one step. Any reload (another preset, a change made on the
+  // unit, a model swap) starts over, so a step never writes a document the unit has moved past.
+  const history = useRef<{ undo: Uint8Array[]; redo: Uint8Array[]; last?: { key: string; at: number } }>({ undo: [], redo: [] })
+  const [, setHistoryTick] = useState(0)
+  const remember = (key: string) => {
+    const p = presetRef.current
+    if (!p) return
+    const h = history.current, now = Date.now()
+    if (!(h.last && h.last.key === key && now - h.last.at < 1000)) {
+      h.undo.push(encodePreset(p))
+      if (h.undo.length > 50) h.undo.shift()
+    }
+    h.last = { key, at: now }
+    h.redo = []
+    setHistoryTick(n => n + 1)
+  }
+
   /** Apply an edit locally at once, send it to the unit shortly after (edits in a burst go as one write). */
-  const edit = (fn: (p: Preset) => void) => {
+  const edit = (fn: (p: Preset) => void, key = String(Math.random())) => {
     if (!preset) return
+    remember(key)
     fn(preset)
     setPreset({ ...preset })
     setCur(c => (c ? { ...c, modified: true } : c))
@@ -261,6 +283,7 @@ function Editor({ dev }: { dev: HxDevice }) {
 
   const editParam = (object: number, index: number, value: number | boolean, sub: 0 | 1 = 0) => {
     if (!preset) return
+    remember(`p${object}:${sub}:${index}`)
     setParam(preset, object, index, value, sub)
     setPreset({ ...preset })
     setCur(c => (c ? { ...c, modified: true } : c))
@@ -361,12 +384,47 @@ function Editor({ dev }: { dev: HxDevice }) {
   // On/off live (0x29); the whole edit buffer if the unit refuses.
   const toggleBlock = (b: Block) => {
     if (!preset) return
+    remember(`t${b.index}`)
     setEnabled(preset, b.index, !b.enabled)
     setPreset({ ...preset })
     setCur(c => (c ? { ...c, modified: true } : c))
     quietUntil.current = Date.now() + 1500
-    dev.setEnabled(b.index, !b.enabled).catch(() => edit(() => {}))
+    dev.setEnabled(b.index, !b.enabled).catch(() => edit(() => {}, `t${b.index}`))
   }
+
+  const stepHistory = (back: boolean) => {
+    const h = history.current, p = presetRef.current
+    const doc = (back ? h.undo : h.redo).pop()
+    if (!doc || !p) return
+    ;(back ? h.redo : h.undo).push(encodePreset(p))
+    h.last = undefined
+    const next = decodePreset(doc)
+    pendingParams.current.clear()
+    presetRef.current = next
+    setPreset(next)
+    setHistoryTick(n => n + 1)
+    setCur(c => (c ? { ...c, modified: true } : c))
+    clearTimeout(pushTimer.current)
+    const send = async () => {
+      flush.current = async () => {}
+      if (presetRef.current?.sections !== next.sections) return
+      quietUntil.current = Date.now() + 2500
+      await dev.setPresetBlob(encodePreset(next)).catch(e => setErr((e as Error).message))
+    }
+    flush.current = async () => { clearTimeout(pushTimer.current); await send() }
+    pushTimer.current = setTimeout(send, 150)
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      e.preventDefault()
+      stepHistory(!e.shiftKey)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   // Preset management in memory: rename, copy/paste, swap, clear. Before overwriting a preset that
   // isn't empty, the app saves a backup of it (a file the Restaurar button reads).
@@ -767,7 +825,7 @@ function Editor({ dev }: { dev: HxDevice }) {
 
   const reloadAll = () => task(tr('Recarregando…', 'Reloading…'), async () => { await reload(); if (cur) setList(await dev.presetList(cur.setlist)); loadIrs() })
   const [tab, setTab] = useState<'block' | 'snapshots' | 'footswitches'>('block')
-  const [junctionSel, setJunctionSel] = useState<'split' | 'join' | null>(null)
+  const [junctionSel, setJunctionSel] = useState<'split' | 'join' | 'input' | 'output' | null>(null)
   useEffect(() => { if (sel !== null) { setTab('block'); setJunctionSel(null) } }, [sel])
   useEffect(() => { setJunctionSel(null) }, [cur?.preset])
   const junctions = preset ? readJunctions(preset) : {}
@@ -808,6 +866,11 @@ function Editor({ dev }: { dev: HxDevice }) {
     { label: b.enabled ? tr('Desligar', 'Turn off') : tr('Ligar', 'Turn on'), icon: 'power', hint: tr('duplo clique', 'double-click'), onSelect: () => toggleBlock(b) },
     { label: tr('Trocar modelo…', 'Change model…'), icon: 'swap', onSelect: () => setPicking({ index: b.index, current: b.modelId, cab: b.paired ? b.cabId : undefined }), disabled: !catalog },
     { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: () => saveFavorite(b) },
+    ...(preset && inSnapshots(preset, b.index) !== undefined ? [{
+      label: tr('Liga/desliga pelos snapshots', 'Bypass follows snapshots'), icon: (inSnapshots(preset, b.index) ? 'check' : 'x') as IconName,
+      hint: inSnapshots(preset, b.index) ? tr('sim', 'yes') : tr('não', 'no'),
+      onSelect: () => edit(p => setInSnapshots(p, b.index, !inSnapshots(p, b.index))),
+    }] : []),
     { sep: true },
     { label: tr('Remover bloco', 'Remove block'), icon: 'trash', danger: true, onSelect: () => { edit(p => clearSlot(p, b.index)); if (sel === b.index) setSel(null) } },
   ]
@@ -830,6 +893,8 @@ function Editor({ dev }: { dev: HxDevice }) {
           <div className="preset-title">
             <span className="slot-badge">{cur ? presetLabel(cur.preset) : '...'}</span>
             <h1>{cur?.name || ' '}</h1>
+            <button className="icon-btn" disabled={!history.current.undo.length} onClick={() => stepHistory(true)} title={tr('Desfazer (⌘Z)', 'Undo (⌘Z)')}><Icon name="undo" /></button>
+            <button className="icon-btn" disabled={!history.current.redo.length} onClick={() => stepHistory(false)} title={tr('Refazer (⇧⌘Z)', 'Redo (⇧⌘Z)')}><Icon name="redo" /></button>
             {cur?.modified && <span className="dirty" title={tr('O edit buffer tem mudanças que não estão salvas na memória', 'The edit buffer has changes that are not saved to memory')}>{tr('Editado', 'Edited')}</span>}
           </div>
           <div className="snap-switch" role="group" aria-label="Snapshots">
@@ -869,7 +934,7 @@ function Editor({ dev }: { dev: HxDevice }) {
         )}
 
         <Chain blocks={blocks} split={junctions.split} join={junctions.join} sel={junctionSel ?? sel}
-          onSelect={s => { if (s === 'split' || s === 'join') { setJunctionSel(s); setSel(null); setTab('block') } else { setJunctionSel(null); setSel(s) } }}
+          onSelect={s => { if (typeof s === 'string') { setJunctionSel(s); setSel(null); setTab('block') } else { setJunctionSel(null); setSel(s) } }}
           onMove={move} label={labels.label} color={color}
           group={id => (id !== undefined ? catalog?.models[id]?.group : undefined)}
           symbol={id => (id !== undefined ? catalog?.models[id]?.symbol : undefined)}
@@ -878,16 +943,21 @@ function Editor({ dev }: { dev: HxDevice }) {
 
         <div className="panel">
           <div className="panel-tabs" role="tablist">
-            {([['block', junctionSel === 'split' ? 'Split' : junctionSel === 'join' ? 'Join' : selected && !selected.empty ? labels.label(selected.modelId) : tr('Bloco', 'Block')], ['snapshots', 'Snapshots'], ['footswitches', 'Footswitches']] as const).map(([k, t]) => (
+            {([['block', junctionSel === 'split' ? 'Split' : junctionSel === 'join' ? 'Join' : junctionSel === 'input' ? tr('Entrada', 'Input') : junctionSel === 'output' ? tr('Saída', 'Output') : selected && !selected.empty ? labels.label(selected.modelId) : tr('Bloco', 'Block')], ['snapshots', 'Snapshots'], ['footswitches', 'Footswitches']] as const).map(([k, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
             ))}
           </div>
           <div className="panel-body">
-            {tab === 'block' && junctionSel && preset && (
+            {tab === 'block' && (junctionSel === 'input' || junctionSel === 'output') && preset && (
+              <EndpointPanel which={junctionSel} preset={preset}
+                model={catalog ? Object.values(catalog.models).find(x => x.symbol === (junctionSel === 'input' ? 'HelixStomp_AppDSPFlowInput' : 'HelixStomp_AppDSPFlowOutputMain')) : undefined}
+                onParam={(k, v) => edit(p => setEndpointParam(p, junctionSel, k, v), `e${junctionSel}${k}`)} />
+            )}
+            {tab === 'block' && (junctionSel === 'split' || junctionSel === 'join') && preset && (
               <JunctionPanel which={junctionSel} preset={preset} blocks={blocks}
                 model={id => (id !== undefined ? catalog?.models[id] : undefined)}
                 onAttach={(w, a) => edit(p => setJunctionAttach(p, w, a))}
-                onParam={(w, k, v) => edit(p => setJunctionParam(p, w, k, v))}
+                onParam={(w, k, v) => edit(p => setJunctionParam(p, w, k, v), `j${w}${k}`)}
                 splitModels={catalog ? Object.values(catalog.models).filter(x => x.symbol.startsWith('HD2_AppDSPFlowSplit')).sort((a, b) => a.num - b.num) : undefined}
                 onSplitModel={x => edit(p => setSplitModel(p, x))} />
             )}
@@ -1249,6 +1319,29 @@ function blockStyle(color: string | undefined, kind?: number): React.CSSProperti
  * The split or the join: where path B leaves or comes back (written through the edit buffer, as
  * checked on a unit) and the junction's own knobs.
  */
+/** Path A's input (the input gate) or output (pan and level), written through the edit buffer. */
+function EndpointPanel({ which, preset, model, onParam }: {
+  which: EndpointWhich; preset: Preset; model?: ModelDef; onParam: (k: number, v: number | boolean) => void
+}) {
+  const e = readEndpoint(preset, which)
+  // the output's stored order is pan, level; the catalog's too (gain is Level)
+  return (
+    <div className="inspector junction-panel">
+      <div className="insp-head">
+        <span className="rename static">{which === 'input' ? tr('Entrada', 'Input') : tr('Saída', 'Output')}</span>
+        <span className="insp-meta">{tr('caminho A', 'Path A')}</span>
+      </div>
+      <div className="params">
+        {e?.values.map((v, k) => <Param key={k} k={k} v={v} def={model?.params[k]} onChange={x => onParam(k, x)} />)}
+        {!e?.values.length && <p className="muted">{tr('Sem parâmetros.', 'No parameters.')}</p>}
+      </div>
+      <p className="muted small junction-note">{which === 'input'
+        ? tr('A impedância (In-Z) e o Guitar Pad ficam em Global Settings, Ins/Outs.', 'Impedance (In-Z) and Guitar Pad are in Global Settings, Ins/Outs.')
+        : tr('O caminho B volta para esta saída pelo Join.', 'Path B comes back to this output through the Join.')}</p>
+    </div>
+  )
+}
+
 function JunctionPanel({ which, preset, blocks, model, onAttach, onParam, splitModels, onSplitModel }: {
   which: 'split' | 'join'; preset: Preset; blocks: Block[]; model: (id?: number) => ModelDef | undefined
   splitModels?: ModelDef[]; onSplitModel?: (m: ModelDef) => void

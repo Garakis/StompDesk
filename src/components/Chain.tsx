@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../ui/Icon'
 import { contextMenu, type MenuItem } from '../ui/overlay'
 import { tr } from '../i18n'
 
-export type ChainSel = number | 'split' | 'join' | null
+export type ChainSel = number | 'split' | 'join' | 'input' | 'output' | null
 
 const GROUP_ICON: Record<string, IconName> = {
   Distortion: 'catDist', Dynamics: 'catDyn', EQ: 'catEq', Modulation: 'catMod', Delay: 'catDelay', Reverb: 'catReverb',
@@ -114,8 +114,8 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
             d={`M${bx(sB)} ${yA}V${yB - r}Q${bx(sB)} ${yB} ${bx(sB) + r} ${yB}H${bx(jB) - r}Q${bx(jB)} ${yB} ${bx(jB)} ${yB - r}V${yA}`} />
         )}
       </svg>
-      <div className="io-node" style={{ left: inX, top: yA }} title={tr('Entrada', 'Input')}>IN</div>
-      <div className="io-node" style={{ left: outX, top: yA }} title={tr('Saída', 'Output')}>OUT</div>
+      <button className={'io-node' + (sel === 'input' ? ' sel' : '')} style={{ left: inX, top: yA }} onClick={() => onSelect('input')} title={tr('Entrada: gate de entrada. Clique para configurar.', 'Input: input gate. Click to configure.')}>IN</button>
+      <button className={'io-node' + (sel === 'output' ? ' sel' : '')} style={{ left: outX, top: yA }} onClick={() => onSelect('output')} title={tr('Saída: nível e pan. Clique para configurar.', 'Output: level and pan. Click to configure.')}>OUT</button>
       {blocks.map(tile)}
       {usedB && dot('split', bx(sB))}
       {usedB && dot('join', bx(jB))}

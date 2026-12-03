@@ -344,3 +344,45 @@ export function setJunctionParam(p: Preset, which: 'split' | 'join', k: number, 
   const vals = get(junctionBody(p, which)?.get(7), 4)
   if (Array.isArray(vals) && k < vals.length) vals[k] = typedParam(vals[k], value)
 }
+
+/**
+ * The input and output of path A: slot 0 holds the input ({5 source, 7 {4 [Input Gate, Threshold,
+ * Decay]}}) and slot 9 the output ({6 destination, 7 {4 [Pan, Level]}}), in the order of the
+ * catalog's HelixStomp_AppDSPFlowInput and ..OutputMain (as the .hlx import writes them, checked
+ * byte for byte against presets HX Edit wrote). Path B's ends (inside the split and the join) keep no
+ * values on the unit, so there is nothing to edit there.
+ */
+export type EndpointWhich = 'input' | 'output'
+export interface Endpoint { which: EndpointWhich; route?: number; values: MP[] }
+
+function endpointBody(p: Preset, which: EndpointWhich): Map<MP, MP> | undefined {
+  const b = get(blockList(p)[which === 'input' ? 0 : 9], 20)
+  return b instanceof Map ? b : undefined
+}
+
+export function readEndpoint(p: Preset, which: EndpointWhich): Endpoint | undefined {
+  const b = endpointBody(p, which)
+  if (!b) return undefined
+  const vals = get(b.get(7), 4)
+  return { which, route: num(b.get(which === 'input' ? 5 : 6)), values: Array.isArray(vals) ? vals : [] }
+}
+
+export function setEndpointParam(p: Preset, which: EndpointWhich, k: number, value: number | boolean) {
+  const vals = get(endpointBody(p, which)?.get(7), 4)
+  if (Array.isArray(vals) && k < vals.length) vals[k] = typedParam(vals[k], value)
+}
+
+/**
+ * Whether a block's bypass follows the snapshots: section 10 key 13 has one flag per slot, false
+ * where the block is left out (HX Edit's "Snapshot Bypass" off, the .hlx @no_snapshot_bypass).
+ * undefined when the preset has no such list.
+ */
+export function inSnapshots(p: Preset, index: number): boolean | undefined {
+  const l = get(p.sections.get(10) ?? null, 13)
+  return Array.isArray(l) && typeof l[index] === 'boolean' ? l[index] as boolean : undefined
+}
+
+export function setInSnapshots(p: Preset, index: number, on: boolean) {
+  const l = get(p.sections.get(10) ?? null, 13)
+  if (Array.isArray(l) && typeof l[index] === 'boolean') l[index] = on
+}

@@ -40,6 +40,10 @@ export function makeBlob(seed: number): Uint8Array {
     : [f(0.45), f(0.4), f(0.3), f(0.3), f(0), f(0), 6, false], seed % 2 === 0)
   list[4] = block(491, 9, [f(0.6), f(0.02), f(100), f(7000), f(0.25), f(0), f(0.04), f(1.8), f(0.4), f(800), f(0.35), false, 6])
   if (seed % 3 === 0) list[12] = block(49, 5, [f(2), f(80), f(8000), f(0), f(0)])
+  // path A's input (gate on/off, threshold, decay) and output (pan, level), as a unit keeps them
+  const vals = (v: MP[]) => new Map<MP, MP>([[2, v.length], [3, v.length], [4, v]])
+  list[0] = new Map<MP, MP>([[19, 0], [20, new Map<MP, MP>([[5, 1], [7, vals([seed % 2 === 0, f(-48), f(0.1)])]])]])
+  list[9] = new Map<MP, MP>([[19, 1], [20, new Map<MP, MP>([[6, 1], [7, vals([f(0.5), f(0)])]])]])
   const snaps = ['CLEAN', 'DRIVE', 'LEAD'].map((n, i) => new Map<MP, MP>([
     [0, true], [1, []], [2, []],
     [3, list.map((e, k) => [false, (e as Map<MP, MP>).get(19) === BLOCK_TYPE && (i > 0 || k !== 3)])],
@@ -50,7 +54,7 @@ export function makeBlob(seed: number): Uint8Array {
     [0, new Map<MP, MP>([[22, list]])],
     [1, new Map<MP, MP>()], [3, new Map<MP, MP>()], [4, new Map<MP, MP>()],
     [2, new Map<MP, MP>()], [5, new Map<MP, MP>()], [6, new Map<MP, MP>()],
-    [10, new Map<MP, MP>([[6, 0], [7, 0], [8, 9], [9, 20], [10, snaps]])],
+    [10, new Map<MP, MP>([[6, 0], [7, 0], [8, 9], [9, 20], [10, snaps], [13, Array(20).fill(true)]])],
   ])
   const magic = Str.of('l6-helix\0')
   return encodePreset({ magic, sections, raw: new Map() })
