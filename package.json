@@ -12,6 +12,7 @@
     "meter": "swiftc -O helper/stomp-meter/main.swift -o helper/stomp-meter/stomp-meter && helper/stomp-meter/stomp-meter"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
