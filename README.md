@@ -39,7 +39,7 @@ Live app: [https://stomp-desk.vercel.app](https://stomp-desk.vercel.app) (there 
   - **HXtra Global Settings** (IDs 204 to 229): BPM, Breathing Line, Tuner, FS1 to FS5 Hold, FS6 to FS10 Function, Tap LED, preset colors, Path A Out and DSP usage. Read-only: the firmware refuses to write them over USB (tested).
   - **Real names** of the models (Deez One Mod becomes Boss DS-1 Mod), an option in the ⋯ menu, with HXtra's table.
   The app detects on its own whether these commands exist; on stock firmware these panels disappear. HXtra is recognized by its response to setting 204, which stock firmware refuses.
-- **Level meter** from the HX Stomp's USB audio (it shows up on the computer as an 8-channel interface): guitar at the input, before the blocks (USB 7), and main output (USB 1/2). Chrome only opens two channels of an audio input, so the clean input needs `stomp-meter` (below); without it, the app only meters the output, with peak, RMS, peak hold and clip warning, from -60 to 0 dBFS as in Helix Native. The browser asks for microphone permission and its voice processing is turned off. On the NAM block, the same signal becomes the level that reaches the capture, on its scale: input peak plus Input plus the correction, compared with the range the capture was trained on (above 0 dBFS it is outside what it learned).
+- **Level meter** from the HX Stomp's USB audio (it shows up on the computer as an 8-channel interface): guitar at the input, before the blocks (USB 5/6, measured on a unit), and main output (USB 1/2). Chrome only opens two channels of an audio input, so the clean input needs `stomp-meter` (below); without it, the app only meters the output, with peak, RMS, peak hold and clip warning, from -60 to 0 dBFS as in Helix Native. The browser asks for microphone permission and its voice processing is turned off. On the NAM block, the same signal becomes the level that reaches the capture, on its scale: input peak plus Input plus the correction, compared with the range the capture was trained on (above 0 dBFS it is outside what it learned).
 - Real names of the models and parameters, with range and unit, read from the HX Edit installed on your machine (see below).
 - Save to the unit's memory (0x47), switch Snapshots (0x58) and move a knob live (0x1e): mapped from HX Edit and tested on an HX Stomp.
 - Interface in English and Portuguese, following the browser's language, with a switch in the ⋯ menu.
@@ -63,7 +63,7 @@ It compiles with the `swiftc` from the Command Line Tools and runs. The first ti
 
 - `helper/stomp-meter/stomp-meter --list` lists the audio inputs.
 - `--device "name"` picks another input (to test without the unit, for example the Mac's microphone).
-- `--demo` doesn't open audio: it makes up 8 channels, with a pick attack every 2 s on channel 7 and the output on 1/2.
+- `--demo` doesn't open audio: it makes up 8 channels, with a pick attack every 2 s on channels 5/6 and the output on 1/2.
 
 ## Model catalog
 

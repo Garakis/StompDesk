@@ -7,8 +7,11 @@ import { tr } from '../i18n'
 const SWATCH = ['transparent', '#f2f2f2', '#ff3b30', '#ff7a1a', '#ffb05c', '#ffd60a', '#34c759', '#2ed6c8', '#2f7bff', '#9b5cff', '#ff5ca8', '#333']
 
 /** The preset's footswitches: name, LED colour, latching or momentary, and what each one switches. */
-export function Footswitches({ list, busy, blockName, onName, onColor, onMomentary, onUnassign }: {
+export function Footswitches({ list, busy, blockName, onName, onColor, onMomentary, onUnassign, virtual, onUnassignVirtual }: {
   list: Footswitch[]; busy: boolean; blockName: (index: number) => string
+  /** HXtra's FS6..FS10 (index 5..9): the blocks whose bypass each one switches (MIDI CC 20..24). */
+  virtual?: { fs: number; blocks: number[] }[]
+  onUnassignVirtual?: (block: number) => void
   onName: (fs: number, name: string | null) => void
   onColor: (fs: number, color: number) => void
   onMomentary: (fs: number, on: boolean) => void
@@ -21,6 +24,28 @@ export function Footswitches({ list, busy, blockName, onName, onColor, onMomenta
         {list.map(f => <FsCard key={f.index} f={f} busy={busy} blockName={blockName}
           onName={onName} onColor={onColor} onMomentary={onMomentary} onUnassign={onUnassign} />)}
       </div>
+      {virtual && (
+        <>
+          <h3 className="fs-virtual-title">{tr('FS6 a FS10', 'FS6 to FS10')} <span className="hx-tag">HXtra</span></h3>
+          <div className="fs-grid">
+            {virtual.map(v => (
+              <div key={v.fs} className="fs-card virtual">
+                <div className="fs-card-head"><b>FS{v.fs + 1}</b><span className="muted small">MIDI CC {v.fs + 15}</span></div>
+                <ul className="fs-assign">
+                  {v.blocks.length === 0 && <li className="muted small">{tr('Nada atribuído', 'Nothing assigned')}</li>}
+                  {v.blocks.map(b => (
+                    <li key={b}>
+                      <span>{tr('Liga/desliga', 'Bypass')} <b>{blockName(b)}</b></span>
+                      <button className="ghost small" disabled={busy} title={tr('Tirar deste footswitch', 'Remove from this footswitch')} onClick={() => onUnassignVirtual?.(b)}><Icon name="x" size={13} /></button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">{tr('Footswitches virtuais do HXtra: um bloco vai para eles pelo seletor FS do painel do bloco. Na pedaleira, segurar FS1 a FS5 aciona FS6 a FS10 (Global Settings > HXtra > Hold), e um controlador MIDI mandando os CCs 20 a 24 também.', 'HXtra\'s virtual footswitches: put a block on one with the FS selector in the block panel. On the unit, holding FS1 to FS5 switches FS6 to FS10 (Global Settings > HXtra > Hold), and so does a MIDI controller sending CCs 20 to 24.')}</p>
+        </>
+      )}
       <p className="muted small">{tr('FS4 e FS5 são os footswitches externos da HX Stomp. Parâmetros controlados por um footswitch aparecem aqui só para leitura.', 'FS4 and FS5 are the HX Stomp\'s external footswitches. Parameters controlled by a footswitch appear here read-only.')}</p>
     </div>
   )

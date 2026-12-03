@@ -40,8 +40,8 @@ describe('the bars', () => {
 })
 
 describe('the channels', () => {
-  it('finds the dry guitar only when all 8 come in', () => {
-    expect(channelMap(8)).toEqual({ out: [0, 1], dry: [6] })
+  it('finds the dry guitar on 5/6 only when they come in', () => {
+    expect(channelMap(8)).toEqual({ out: [0, 1], dry: [4] })
     expect(channelMap(2)).toEqual({ out: [0, 1], dry: null })
     expect(channelMap(1)).toEqual({ out: [0], dry: null })
   })

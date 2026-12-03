@@ -44,7 +44,7 @@ const GR_KNOBS: ParamDef[] = [
 const FX_GATE: ParamDef[] = [
   hx({ id: 'NoiseGate', name: 'Gate', min: 0, max: 1, def: 0, valueType: 2 }),
   hx({ id: 'GateThreshold', name: 'Threshold', min: -96, max: 0, def: -48, valueType: 1, display: 'volume' }),
-  hx({ id: 'GateDecay', name: 'Decay', min: 0.01, max: 1, def: 0.5, valueType: 1, display: 'time_ms_input' }),
+  hx({ id: 'GateDecay', name: 'Decay', min: 0.01, max: 1, def: 0.1, valueType: 1, display: 'time_ms_input' }),
 ]
 const SIDECHAIN = hx({ id: 'InputSidechain', name: 'Input Sidechain', min: 0, max: 1, def: 0, valueType: 2 })
 

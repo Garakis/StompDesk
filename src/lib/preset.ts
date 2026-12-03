@@ -235,6 +235,31 @@ export function readControllers(p: Preset): ControllerAssignment[] {
 export const SRC_SNAPSHOTS = 9
 
 /**
+ * A block's bypass under a controller (section 4, an entry without a parameter target): what HX Edit
+ * writes with 0x25 {0x62 block, 0x5f 5, 0x60 300, 0x4a source, 0x47 CC} (checked on a unit, 2026-12-02:
+ * the entry reads {0 source, 1 CC, 4 2, 5 block, 9 5, 10 300, 11 true}). HXtra's virtual footswitches
+ * FS6..FS10 are this with MIDI CC 20..24.
+ */
+export interface BypassController { block: number; source: number; cc?: number }
+export function readBypassControllers(p: Preset): BypassController[] {
+  const t = p.sections.get(4)
+  const out: BypassController[] = []
+  if (!Array.isArray(t)) return out
+  t.forEach((list, source) => {
+    if (!Array.isArray(list)) return
+    for (const it of list) {
+      const a = get(it, 1)
+      if (!(a instanceof Map) || a.get(6) instanceof Map || a.get(10) !== 300) continue
+      out.push({ block: num(a.get(5)) ?? -1, source, cc: source === SRC_MIDI ? num(a.get(1)) : undefined })
+    }
+  })
+  return out
+}
+/** HXtra's FS6..FS10 as MIDI CC 20..24: footswitch index 5..9 <-> CC. */
+export const VIRTUAL_FS_CC = (fs: number) => fs + 15
+export const ccToVirtualFs = (cc?: number) => (cc !== undefined && cc >= 20 && cc <= 24 ? cc - 15 : undefined)
+
+/**
  * One snapshot as the preset keeps it, section 10 key 10 (checked on a unit's preset):
  * 4 name, 12 LED colour, 5 tempo, 3 [20 x [?, on]] each block position's bypass,
  * 2 [[?, controller slot, value]] the values of controlled parameters (slot = section 4's key 0).

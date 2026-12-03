@@ -207,7 +207,11 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
     if (!Array.isArray(entries)) return
     for (const it of entries) {
       const a = get(it, 1), t = get(a, 6)
-      if (!(t instanceof Map)) continue
+      if (!(t instanceof Map)) {
+        // a block's bypass under a controller (HXtra's FS6..FS10 are MIDI CC 20..24): its .hlx form isn't confirmed yet
+        if (get(a, 10) === 300) skipped.push(tr(`liga/desliga de bloco no controlador ${num(get(a, 0)) ?? 0}${num(get(a, 0)) === 8 ? ` (CC ${num(get(a, 1))})` : ''}`, `block bypass on controller ${num(get(a, 0)) ?? 0}${num(get(a, 0)) === 8 ? ` (CC ${num(get(a, 1))})` : ''}`))
+        continue
+      }
       const source = num(get(a, 0)) ?? 0
       const where = target(num(get(a, 5)) ?? -1, num(t.get(28)) ?? 0, num(t.get(29)) ?? 0)
       if (!where) { skipped.push(tr(`controlador da fonte ${source} sem destino`, `controller from source ${source} has no target`)); continue }

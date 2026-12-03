@@ -1,7 +1,7 @@
 // stomp-meter: the HX Stomp's input levels, every channel, for StompDesk's meters.
 //
 // Chrome opens at most two channels of an audio input, and the HX Stomp's dry guitar comes on its
-// USB channel 7. This program opens all of them through Core Audio and sends each channel's peak
+// USB channels 5/6 (measured on a unit). This program opens all of them through Core Audio and sends each channel's peak
 // and RMS about 30 times a second over a WebSocket on 127.0.0.1, which the app reads when it runs.
 // Nothing is recorded or kept: only the two numbers per channel leave the program.
 //
@@ -40,7 +40,7 @@ do {
         case "--list": listOnly = true
         case "--demo": demo = true
         case "-h", "--help":
-            print("uso: stomp-meter [--device NOME] [--port 7425] [--allow-origin https://...] [--list] [--demo]\n  --demo  sem áudio: 8 canais inventados, uma palhetada a cada 2 s no canal 7 e a saída em 1/2")
+            print("uso: stomp-meter [--device NOME] [--port 7425] [--allow-origin https://...] [--list] [--demo]\n  --demo  sem áudio: 8 canais inventados, uma palhetada a cada 2 s nos canais 5/6 e a saída em 1/2")
             exit(0)
         default:
             FileHandle.standardError.write("argumento desconhecido: \(a)\n".data(using: .utf8)!)
@@ -285,7 +285,7 @@ if demo {
         let t = Date().timeIntervalSince(t0).truncatingRemainder(dividingBy: 2)
         let pluck = Float(0.25 * exp(-t * 2.5))                       // the guitar: -12 dBFS, dying away
         var peak = [Float](repeating: 0.0005, count: 8), rms = [Float](repeating: 0.0002, count: 8)
-        peak[6] = pluck; rms[6] = pluck * 0.3
+        peak[4] = pluck; rms[4] = pluck * 0.3; peak[5] = pluck; rms[5] = pluck * 0.3
         peak[0] = min(1, pluck * 2.2); peak[1] = min(1, pluck * 2.0)  // the preset's output, louder
         rms[0] = peak[0] * 0.35; rms[1] = peak[1] * 0.35
         let j = { (xs: [Float]) in "[" + xs.map { String(format: "%.6f", $0) }.joined(separator: ",") + "]" }

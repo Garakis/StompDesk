@@ -8,8 +8,10 @@
 //            browser's voice processing (echo cancelling, noise suppression, automatic gain) is
 //            turned off, or it would change the very levels we read.
 //
-// Channels as the HX Stomp sends them: 1/2 the main output, 3/4 and 5/6 the USB outputs a preset
-// can route to, 7 the guitar input before any processing (the re-amp DI), 8 the other input.
+// Channels as the HX Stomp sends them (measured on the user's unit, 2026-12-02, strumming with the
+// helper running): 1/2 the main output; 5/6 the guitar input before any processing, the same signal on
+// both, following each strum (-62 dBFS idle, -12 at the attack); 3/4 digital silence and 7/8 a flat
+// -89 dBFS with this preset. Chrome gives only 1/2.
 
 import { useSyncExternalStore } from 'react'
 import { tr } from '../i18n'
@@ -218,5 +220,5 @@ export function resetClips() { bal.clearClips() }
 
 /** Which channels carry what, for this unit's channel count. */
 export function channelMap(n: number) {
-  return { out: n >= 2 ? [0, 1] : [0], dry: n >= 7 ? [6] : null }
+  return { out: n >= 2 ? [0, 1] : [0], dry: n >= 6 ? [4] : null }
 }

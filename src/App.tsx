@@ -16,7 +16,7 @@ import { HardwareTests } from './components/HardwareTests'
 import { favoriteFrom, loadFavorites, saveFavorites, unpackValues, exportFavorites, importFavorites, type Favorite } from './lib/favorites'
 import { DemoDevice } from './lib/demo'
 import {
-  clearSlot, decodePreset, readJunctions, setJunctionAttach, setJunctionParam, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, setEnabled, setParam, typedParam,
+  clearSlot, decodePreset, readJunctions, setJunctionAttach, setJunctionParam, type Junction, encodePreset, paramKind, paramNumber, putEntry, readBlocks, readControllers, readBypassControllers, ccToVirtualFs, VIRTUAL_FS_CC, setEnabled, setParam, typedParam,
   CONTROL_SOURCES, SRC_MIDI, type ControllerAssignment,
   type Block, type Preset,
 } from './lib/preset'
@@ -659,11 +659,17 @@ function Editor({ dev }: { dev: HxDevice }) {
     setCur(c => (c ? { ...c, modified: true } : c))
     await loadFs()
   })
-  const bypassFs = (block: number) => fs.find(f => f.assignments.some(a => a.kind === 'bypass' && a.block === block))?.index
+  // FS1..FS5 are real switches (0x38/0x39); with HXtra, FS6..FS10 are the bypass under MIDI CC 20..24
+  const bypassCtl = preset ? readBypassControllers(preset) : []
+  const virtualFs = (block: number) => ccToVirtualFs(bypassCtl.find(c => c.block === block && c.source === SRC_MIDI)?.cc)
+  const bypassFs = (block: number) => fs.find(f => f.assignments.some(a => a.kind === 'bypass' && a.block === block))?.index ?? virtualFs(block)
   const setBlockFs = (block: number, target: number | null) => fsTask('Footswitch…', async () => {
-    const now = bypassFs(block)
-    if (now !== undefined) await dev.unassignBypass(block, now)
-    if (target !== null) await dev.assignBypass(block, target)
+    const real = fs.find(f => f.assignments.some(a => a.kind === 'bypass' && a.block === block))?.index
+    if (real !== undefined) await dev.unassignBypass(block, real)
+    if (virtualFs(block) !== undefined) await dev.assignBypassController(block, 0)
+    if (target !== null && target < 5) await dev.assignBypass(block, target)
+    if (target !== null && target >= 5) await dev.assignBypassController(block, SRC_MIDI, VIRTUAL_FS_CC(target))
+    if (target !== null && target >= 5 || virtualFs(block) !== undefined) { quietUntil.current = Date.now() + 2000; await reload() }
   })
 
   // Controller assignments: read from the preset (section 4); each write is followed by a reload,
@@ -856,7 +862,7 @@ function Editor({ dev }: { dev: HxDevice }) {
                 cabDefs={selected.paired && selected.cabId !== undefined ? catalog?.models[selected.cabId]?.params : undefined}
                 onCabParam={(k, v) => editParam(selected.index, k, v, 1)}
                 onSwapCab={catalog && selected.paired ? () => setPicking({ index: selected.index, current: selected.cabId, mode: 'cab', amp: selected.modelId }) : undefined}
-                footswitch={bypassFs(selected.index)}
+                footswitch={bypassFs(selected.index)} virtualFs={hxtra}
                 onFootswitch={target => setBlockFs(selected.index, target)}
                 onRemoveCab={selected.paired ? () => task(tr('Removendo o cab…', 'Removing the cab…'), async () => {
                   await flush.current()
@@ -892,7 +898,9 @@ function Editor({ dev }: { dev: HxDevice }) {
                 onName={(f, n) => fsTask(tr('Nome do footswitch…', 'Footswitch name…'), () => dev.setFootswitchName(f, n))}
                 onColor={(f, c) => fsTask(tr('Cor do LED…', 'LED color…'), () => dev.setFootswitchColor(f, c))}
                 onMomentary={(f, on) => fsTask('Footswitch…', () => dev.setFootswitchMomentary(f, on))}
-                onUnassign={(f, b) => fsTask('Footswitch…', () => dev.unassignBypass(b, f))} />
+                onUnassign={(f, b) => fsTask('Footswitch…', () => dev.unassignBypass(b, f))}
+                virtual={hxtra ? [5, 6, 7, 8, 9].map(f => ({ fs: f, blocks: bypassCtl.filter(c => c.source === SRC_MIDI && ccToVirtualFs(c.cc) === f).map(c => c.block) })) : undefined}
+                onUnassignVirtual={b => setBlockFs(b, null)} />
             ) : <div className="empty-state"><p className="muted">{tr('Lendo os footswitches…', 'Reading the footswitches…')}</p></div>)}
           </div>
         </div>
@@ -964,12 +972,12 @@ function presetLabel(i: number) {
 const HUES = [8, 32, 200, 140, 270, 330, 50, 180, 100, 230]
 const hue = (kind?: number) => HUES[(kind ?? 0) % HUES.length]
 
-function Inspector({ block, label, color, defs, symbol, group, onRename, onParam, onToggle, onRemove, onSwap, cabName, cabDefs, onCabParam, onSwapCab, onRemoveCab, footswitch, onFootswitch, ctl, cabCtl, onFavorite, top }: {
+function Inspector({ block, label, color, defs, symbol, group, onRename, onParam, onToggle, onRemove, onSwap, cabName, cabDefs, onCabParam, onSwapCab, onRemoveCab, footswitch, onFootswitch, virtualFs, ctl, cabCtl, onFavorite, top }: {
   block: Block; label: string; color?: string; defs?: ParamDef[]; symbol?: string; group?: string; onRename: (n: string) => void
   onParam: (k: number, v: number | boolean) => void; onToggle: () => void; onRemove: () => void; onSwap?: () => void
   cabName?: string; cabDefs?: ParamDef[]; onCabParam: (k: number, v: number | boolean) => void
   onSwapCab?: () => void; onRemoveCab?: () => void
-  footswitch?: number; onFootswitch: (fs: number | null) => void
+  footswitch?: number; onFootswitch: (fs: number | null) => void; virtualFs?: boolean
   ctl: CtlHandlers; cabCtl: CtlHandlers; onFavorite: () => void
   top?: React.ReactNode
 }) {
@@ -998,6 +1006,9 @@ function Inspector({ block, label, color, defs, symbol, group, onRename, onParam
           <select value={footswitch ?? ''} onChange={e => onFootswitch(e.target.value === '' ? null : Number(e.target.value))}>
             <option value="">{tr('Nenhum', 'None')}</option>
             {[0, 1, 2, 3, 4].map(i => <option key={i} value={i}>FS{i + 1}</option>)}
+            {virtualFs && <optgroup label={tr('HXtra (MIDI CC 20 a 24)', 'HXtra (MIDI CC 20 to 24)')}>
+              {[5, 6, 7, 8, 9].map(i => <option key={i} value={i}>FS{i + 1}</option>)}
+            </optgroup>}
           </select>
         </label>
         <button className={'power' + (block.enabled ? ' on' : '')} onClick={onToggle} title={block.enabled ? tr('Desligar', 'Turn off') : tr('Ligar', 'Turn on')}>

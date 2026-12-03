@@ -222,6 +222,8 @@ export interface HxDevice {
   getGlobalEQ(): Promise<GlobalEq>
   /** Back to the factory Global EQ (0x4d); answers the new state. */
   resetGlobalEQ(): Promise<GlobalEq>
+  /** Put a block's bypass under a controller (source ordinal, 8 MIDI with its CC; source 0 removes it). */
+  assignBypassController(block: number, source: number, cc?: number): Promise<void>
   /** Put a parameter under a controller (source ordinal; 0 removes it). */
   assignController(block: number, sub: number, param: number, source: number): Promise<void>
   /** One end of a controller's travel, in the parameter's own units and type. */
@@ -590,6 +592,13 @@ export class UsbDevice implements HxDevice {
     })
     this.ctlChain = job.catch(() => {})
     return job as Promise<void>
+  }
+
+  assignBypassController(block: number, source: number, cc = 0) {
+    // as HX Edit's assignControllerBypass sends it, with its fixed 5 and 300 (checked on a unit)
+    return this.paced(() => this.ed.request(0x25, new Map<MP, MP>([
+      [K_OBJECT, block], [0x5f, 5], [0x60, 300], [0x4a, source], [0x47, source ? Math.max(0, Math.min(127, Math.round(cc))) : 0],
+    ]), 6000))
   }
 
   assignController(block: number, sub: number, param: number, source: number) {

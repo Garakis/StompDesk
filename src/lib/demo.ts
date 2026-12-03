@@ -193,7 +193,8 @@ export class DemoDevice implements HxDevice {
   }
   private findCtl(lists: MP[][], block: number, sub: number, param: number) {
     for (const [src, l] of lists.entries()) for (const [i, it] of l.entries()) {
-      const a = (it as Map<MP, MP>).get(1) as Map<MP, MP>, g = a.get(6) as Map<MP, MP>
+      const a = (it as Map<MP, MP>).get(1) as Map<MP, MP>, g = a.get(6)
+      if (!(g instanceof Map)) continue
       if (a.get(5) === block && g.get(28) === sub && g.get(29) === param) return { src, i, a }
     }
     return null
@@ -205,6 +206,17 @@ export class DemoDevice implements HxDevice {
       if (found) lists[found.src].splice(found.i, 1)
       if (source) lists[source].push(new Map<MP, MP>([[0, lists[source].length], [1, new Map<MP, MP>([
         [0, source], [1, 4], [2, min], [3, max], [4, 0], [5, block], [6, new Map<MP, MP>([[28, sub], [29, param], [41, false]])], [7, 0], [13, false],
+      ])]]))
+    })
+  }
+  async assignBypassController(block: number, source: number, cc = 0) {
+    this.editCtl(lists => {
+      for (const l of lists) for (let i = l.length - 1; i >= 0; i--) {
+        const a = (l[i] as Map<MP, MP>).get(1) as Map<MP, MP>
+        if (!(a.get(6) instanceof Map) && a.get(10) === 300 && a.get(5) === block) l.splice(i, 1)
+      }
+      if (source) lists[source].push(new Map<MP, MP>([[0, lists[source].length], [1, new Map<MP, MP>([
+        [0, source], [1, cc], [2, null], [3, null], [4, 2], [5, block], [9, 5], [10, 300], [11, true], [12, 0],
       ])]]))
     })
   }
