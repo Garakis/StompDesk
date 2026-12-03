@@ -202,3 +202,9 @@ O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
 
 - **Tipo do split:** os modelos são 256 A/B (`RouteTo`, `bypass`), 257 Y (`BalanceA`, `BalanceB`, `bypass`), 258 Crossover (`Frequency`, `Reverse`, `bypass`) e 563 Dynamic (`Threshold`, `Attack`, `Decay`, `Reverse`, `bypass`). O app troca a chave 8 do split e põe os knobs do novo modelo no padrão em `{2 quantidade, 3 quantidade, 4 valores}`, pelo edit buffer. **Ainda não testado na pedaleira.**
 - **Importação de cab sozinho, looper e FX Loop:** segue recusada. Nenhum dos 49 `.hlx` da máquina de teste tem esses blocos, e o hxstompcontrol (o único projeto aberto consultado) não usa `@type`. Para fazer: um `.hlx` do HX Edit com cada um desses blocos.
+
+## Setlist .hls e cab sozinho (2026-12-02)
+
+- **`.hls`** (HX Edit 3.71, HX Stomp): `{version 2, meta {build_sha, device, device_version, modifieddate, application, name, appversion}, encoding "Base64", encoded_data, compression {crc32, decompressed_size, type "zlib"}, schema "L6Setlist"}`. `encoded_data` é base64 de zlib de um JSON `{meta {name}, presets [126]}`; cada preset é o `data` de um `.hlx` (`meta {name, build_sha}`, `device`, `tone`, `device_version`). Slots vazios vêm como "New Preset". O CRC-32 é do JSON descomprimido.
+- **Cab sozinho** (motor novo, `HD2_CabMicIr_*` sem Pan/Delay): classe 31 (chave 9), os 7 knobs (Mic inteiro, Position, Distance, Angle, LowCut, HighCut, Level em float32) em `{2 7, 3 7, 4 valores}` e a chave 12 vazia. Conferido lendo os slots 97, 105 e 107 da pedaleira contra o mesmo preset no `.hls`: os 20 slots iguais.
+- **FX Loop** apareceu num preset da pedaleira com a classe 9 (modelo 141). Sem `.hlx` com ele, a importação segue recusada.

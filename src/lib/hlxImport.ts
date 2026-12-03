@@ -58,6 +58,10 @@ function engineFor(node: Obj, m: ModelDef, withCab: boolean): number {
   if (t === 7) return 8
   if (t === 5) return /2048/.test(m.symbol) ? 20 : 19
   if (t === 0 && m.group !== 'Cab' && m.group !== 'Send/Return') return 1
+  // a single cab of the new engine (3.50 on): class 31, its seven knobs, no second cab. Checked on a
+  // unit against the same presets in HX Edit's .hls (1x15 Ampeg B-15, 4x12 Mandarin EM). Dual and
+  // legacy cabs have other layouts and stay refused until one is seen.
+  if (t === 2 && /^HD2_CabMicIr_/.test(m.symbol) && !m.params.some(p => p.id === 'Pan')) return 31
   throw new HlxError(tr(`${m.name}: esse tipo de bloco (@type ${String(t)}) ainda não é importado`, `${m.name}: this block type (@type ${String(t)}) cannot be imported yet`))
 }
 
