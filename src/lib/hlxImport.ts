@@ -50,20 +50,55 @@ function modelFor(cat: Catalog, sym: Map<string, ModelDef>, node: Obj): ModelDef
   return m
 }
 
-/** HX Edit's @type to the unit's engine class (body key 9), for the kinds checked on a unit. */
-function engineFor(node: Obj, m: ModelDef, withCab: boolean): number {
+/**
+ * HX Edit's @type to the unit's engine class (body key 9), for the kinds checked on a unit: 1 effect,
+ * 8 delay and reverb, 9 FX Loop, 15 legacy cab, 17 amp, 18 amp with a legacy cab, 19 and 20 IR,
+ * 31 cab, 32 dual cab, 33 amp with a cab. The looper is a slot of its own (see looperSlot).
+ */
+function engineFor(node: Obj, m: ModelDef, cab?: ModelDef): number {
   const t = node['@type']
-  if (t === 3 || (t === 1 && withCab)) return 33
+  const refuse = (pt: string, en: string) => new HlxError(tr(`${m.name}: ${pt}`, `${m.name}: ${en}`))
+  // dual cab (@type 4): the block is cab A, its @cab node cab B. Built on a unit with 0x28 (23 true,
+  // 25 and 26 the two cabs): class 32, each half's nine knobs. Two legacy cabs (in HX Stomp factory presets)
+  // were refused by 0x28 (-306), so their layout is unknown and they stay refused.
+  if (t === 4) {
+    if (!cab) throw refuse('cab duplo sem o segundo cab (@cab)', 'dual cab without its second cab (@cab)')
+    if (isLegacyCab(m) || isLegacyCab(cab)) throw refuse('cab duplo de cabs antigos (Legacy) ainda não é importado: a pedaleira recusou montar esse bloco pelo editor (erro -306) e o formato dele não foi conferido', 'a dual cab of legacy cabs cannot be imported yet: the unit refused to build it from the editor (error -306) and its layout has not been checked')
+    return 32
+  }
+  if (cab && !isLegacyCab(cab) && isDualHalf(cab)) throw refuse('amp com cab duplo ainda não é importado (o formato na pedaleira não foi conferido)', 'an amp with a dual cab cannot be imported yet (its layout on the unit has not been checked)')
+  if (t === 3 || (t === 1 && cab)) return cab && isLegacyCab(cab) ? 18 : 33
   if (t === 1) return 17
-  if (t === 7) return 8
+  // FX Loop: @type 7 with @trails like a delay, but class 9 on the unit (checked: presets 109, 110, 116, 118)
+  if (t === 7) return m.group === 'Send/Return' ? 9 : 8
   if (t === 5) return /2048/.test(m.symbol) ? 20 : 19
   if (t === 0 && m.group !== 'Cab' && m.group !== 'Send/Return') return 1
+  if (t === 2 && !cab && isLegacyCab(m)) return 15
   // a single cab of the new engine (3.50 on): class 31, its seven knobs, no second cab. Checked on a
-  // unit against the same presets in HX Edit's .hls (1x15 Ampeg B-15, 4x12 Mandarin EM). Dual and
-  // legacy cabs have other layouts and stay refused until one is seen.
-  if (t === 2 && /^HD2_CabMicIr_/.test(m.symbol) && !m.params.some(p => p.id === 'Pan')) return 31
+  // unit against the same presets in HX Edit's .hls (1x15 Ampeg B-15, 4x12 Mandarin EM).
+  if (t === 2 && !cab && /^HD2_CabMicIr_/.test(m.symbol) && !isDualHalf(m)) return 31
   throw new HlxError(tr(`${m.name}: esse tipo de bloco (@type ${String(t)}) ainda não é importado`, `${m.name}: this block type (@type ${String(t)}) cannot be imported yet`))
 }
+
+/** A cab of the engine before 3.50 (HD2_Cab*, no mic IR). */
+const isLegacyCab = (m: ModelDef) => /^HD2_Cab(?!MicIr)/.test(m.symbol)
+/** A half of a dual cab: the mic-IR cabs with Pan and Delay. */
+const isDualHalf = (m: ModelDef) => /^HD2_CabMicIr_/.test(m.symbol) && m.params.some(p => p.id === 'Pan')
+
+/** The four knobs a unit keeps for a looper (Helix.sym lists six more it does not store). */
+const LOOPER_KNOBS = ['Playback', 'Overdub', 'lowCut', 'highCut']
+const isLooper = (m: ModelDef) => /^HD2_Looper/.test(m.symbol)
+
+/**
+ * The knobs plus one value the unit keeps after them, with key 3 one less than the count: the trails
+ * of a delay, reverb or FX Loop, the @mic of a legacy cab (checked on a unit: 0x28 built a 4x12
+ * Greenback 20 alone, class 15, and with a Brit Plexi, class 18, the cab's in key 12, same layout).
+ */
+function withTail(vals: MP[], tail: MP) {
+  const all = [...vals, tail]
+  return M([2, all.length], [3, all.length - 1], [4, all])
+}
+const legacyCabValues = (cab: ModelDef, n: Obj) => withTail(knobValues(cab, n), Math.round(Number(n['@mic'] ?? 5)))
 
 /** Knob values in the order the unit stores them. */
 function knobValues(m: ModelDef, node: Obj, skip: (id: string) => boolean = () => false) {
@@ -99,16 +134,27 @@ export function fromHlx(file: Obj, cat: Catalog, firmware = 0x03800000): ImportR
     const cabKey = typeof node['@cab'] === 'string' ? node['@cab'] : undefined
     const cabNode = cabKey && isObj(dsp0[cabKey]) ? dsp0[cabKey] as Obj : undefined
     const cab = cabNode ? modelFor(cat, sym, cabNode) : undefined
-    const engine = engineFor(node, m, !!cab)
+    if (isLooper(m)) {
+      // the looper is a slot of its own kind (key 19 = 7), like a junction: {8 model, 9 22, 10 on, 7 knobs}.
+      // Built on a unit with 0x28 (1 Switch Looper): Playback, Overdub, lowCut, highCut.
+      if (node['@type'] !== 6) throw new HlxError(tr(`${m.name}: @type ${String(node['@type'])} inesperado para um looper`, `${m.name}: unexpected @type ${String(node['@type'])} for a looper`))
+      const lp = LOOPER_KNOBS.map(id => typed(m.params.find(p => p.id === id), node[id]))
+      slots[slot] = M([19, 7], [20, M([8, m.num], [9, 22], [10, node['@enabled'] !== false], [7, values(lp)])])
+      slotOf.set(key, slot)
+      modelAt.set(slot, { m })
+      continue
+    }
+    const engine = engineFor(node, m, cab)
     const vals = knobValues(m, node)
-    if (engine === 8) vals.push(node['@trails'] === true)
+    const trails = engine === 8 || engine === 9
+    const knobs = trails ? withTail(vals, node['@trails'] === true) : engine === 15 ? legacyCabValues(m, node) : values(vals)
     const body = M(
       [24, M([23, !!cab], [25, m.num], [26, cab ? cab.num : -1])],
       [9, engine], [10, node['@enabled'] !== false],
-      [11, engine === 8 ? M([2, vals.length], [3, vals.length - 1], [4, vals]) : values(vals)],
+      [11, knobs],
     )
     if (engine === 19 || engine === 20) body.set(27, Str.of(String(node['@uuid'] ?? '')))
-    else body.set(12, values(cab && cabNode ? knobValues(cab, cabNode) : []))
+    else body.set(12, cab && cabNode ? (engine === 18 ? legacyCabValues(cab, cabNode) : values(knobValues(cab, cabNode))) : values([]))
     slots[slot] = M([19, 6], [20, body])
     slotOf.set(key, slot)
     if (cabKey) slotOf.set(cabKey, slot)

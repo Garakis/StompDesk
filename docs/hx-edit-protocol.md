@@ -176,7 +176,7 @@ O `.hlx` é JSON (`schema: "L6Preset"`, `version: 6`, `data.device` 2162694 numa
 O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
 
 - **Tipos:** o JSON não distingue inteiro de float; o `valueType` do `.models` diz (0 inteiro, 1 float32, 2 booleano).
-- **Classe do motor (chave 9 do slot):** 1 efeito, 8 delay e reverb (com trails no fim dos valores e a contagem da chave 3 uma a menos), 17 amp sozinho, 33 amp com cab (numa HX Stomp; numa Helix é 18), 19 e 20 IR de 1024 e 2048 amostras.
+- **Classe do motor (chave 9 do slot):** 1 efeito, 8 delay e reverb (com trails no fim dos valores e a contagem da chave 3 uma a menos), 9 FX Loop (mesmo formato do 8), 15 cab antigo sozinho, 17 amp sozinho, 18 amp com cab antigo, 19 e 20 IR de 1024 e 2048 amostras, 31 cab sozinho do motor novo, 32 cab duplo, 33 amp com cab do motor novo. O looper não tem classe de bloco: é um slot de outro tipo (ver "Looper, FX Loop, cab duplo e cab antigo").
 - **Topo do documento:** seção 0 chave 21 = 1 com caminho B; seção 3 chave 7 = `@pedalstate`; seção 6 = `{98 slot do cursor, 26 0}`; seção 10 = `{6 snapshot atual, 7 0, 8 número de controladores, 9 20, 10 registros, 13 flags}`; seção 2 é sempre zero, gravada com inteiros largos (int16 e uint8). Os controladores são numerados por fonte e depois pela ordem na cadeia. Strings da seção 7 e da tabela de IRs levam `\0` no fim.
 - **Firmware:** a seção 7 chave 35 é a versão da pedaleira, não a do arquivo.
 - **Na pedaleira (2026-12-02):** o `MCK Mega CHORUS.hlx` montado pelo app saiu idêntico, byte a byte, ao documento que o HX Edit tinha gravado ao importar o mesmo arquivo. Gravado no preset 126, conferido, carregado sem erro e o 126 devolvido como estava.
@@ -196,18 +196,31 @@ O caminho inverso usa o mesmo mapa e mais o que o arquivo não diz:
 - **librarian `0x0b` getIR** `{0x70 slot}` devolve as amostras do slot como string de float32 LE (8192 bytes num IR de 2048). Só leitura.
 - **Capturas NAM** são User IRs com cabeçalho `0.5, -0.5, 3.0, 2^e, 1871/1024, 10^(-input_level_dbu/20), 10^((-18 - loudness)/20), 0` (`nam_lite.ir_samples`). No slot 3 da unidade de teste: 15,0 dBu e loudness -10,1 dB.
 - **NAM A2 Lite** fica no modelo 555 com os dez valores do Xenomorph Fuzz Mono, na ordem do preset: Input (Gain, 0 dB em 0,5, passos de 0,4 dB), Treble, Output (Level, ganho 4k²), Polarity (Clipping), Bass, Mid, Model (MinFreq, o slot de IR 1..128), Mid Freq (MaxFreq, 150 a 3000 Hz), Q (WaveShape: 0,7, 1,4, 2,8) e High Cut (Sensitivity, 1,0 = desligado). Conferido num preset da unidade (captura 3, knobs no centro, Q 0,7, High Cut desligado).
-- **Knobs extras:** num preset da unidade o Deluxe Comp guarda 10 valores, os 7 dele mais Mtr Position, Mtr Direction e Mtr Size. Os do FX Loop, Return, Noise Gate e o Metronome (modelo 181) vêm das fontes do HXtra e ainda não foram vistos num preset.
+- **Knobs extras:** num preset da unidade o Deluxe Comp guarda 10 valores, os 7 dele mais Mtr Position, Mtr Direction e Mtr Size. O FX Loop com HXtra guarda 7: Send, Return, Mix, NoiseGate, GateThreshold, GateDecay e o trails no fim (montado pelo 0x28 no preset 16 em 2026-12-03). Os do Return, Noise Gate e o Metronome (modelo 181) vêm das fontes do HXtra e ainda não foram vistos num preset.
 
 ## Tipo do split e importação (2026-12-02)
 
 - **Tipo do split:** os modelos são 256 A/B (`RouteTo`, `bypass`), 257 Y (`BalanceA`, `BalanceB`, `bypass`), 258 Crossover (`Frequency`, `Reverse`, `bypass`) e 563 Dynamic (`Threshold`, `Attack`, `Decay`, `Reverse`, `bypass`). O app troca a chave 8 do split e põe os knobs do novo modelo no padrão em `{2 quantidade, 3 quantidade, 4 valores}`, pelo edit buffer. **Testado** (2026-12-02, preset 16, um bloco no B1): Crossover, A/B, Dynamic e Y aceitos, e o edit buffer lido de volta (gerado do estado ao vivo) traz o modelo novo, os knobs padrão e o split no mesmo lugar.
-- **Importação de cab sozinho, looper e FX Loop:** segue recusada. Nenhum dos 49 `.hlx` da máquina de teste tem esses blocos, e o hxstompcontrol (o único projeto aberto consultado) não usa `@type`. Para fazer: um `.hlx` do HX Edit com cada um desses blocos.
+- **Importação de cab sozinho, looper e FX Loop:** resolvida depois; ver "Setlist .hls e cab sozinho" e "Looper, FX Loop, cab duplo e cab antigo".
 
 ## Setlist .hls e cab sozinho (2026-12-02)
 
 - **`.hls`** (HX Edit 3.71, HX Stomp): `{version 2, meta {build_sha, device, device_version, modifieddate, application, name, appversion}, encoding "Base64", encoded_data, compression {crc32, decompressed_size, type "zlib"}, schema "L6Setlist"}`. `encoded_data` é base64 de zlib de um JSON `{meta {name}, presets [126]}`; cada preset é o `data` de um `.hlx` (`meta {name, build_sha}`, `device`, `tone`, `device_version`). Slots vazios vêm como "New Preset". O CRC-32 é do JSON descomprimido.
 - **Cab sozinho** (motor novo, `HD2_CabMicIr_*` sem Pan/Delay): classe 31 (chave 9), os 7 knobs (Mic inteiro, Position, Distance, Angle, LowCut, HighCut, Level em float32) em `{2 7, 3 7, 4 valores}` e a chave 12 vazia. Conferido lendo os slots 97, 105 e 107 da pedaleira contra o mesmo preset no `.hls`: os 20 slots iguais.
-- **FX Loop** apareceu num preset da pedaleira com a classe 9 (modelo 141). Sem `.hlx` com ele, a importação segue recusada.
+- **FX Loop** apareceu num preset da pedaleira com a classe 9 (modelo 141). Importado desde 2026-12-03 (seção seguinte).
+
+## Looper, FX Loop, cab duplo e cab antigo (testado numa HX Stomp com HXtra, 2026-12-03)
+
+Referências: o setlist `.hls` do usuário (looper no preset 82, FX Loop nos 109, 110, 116 e 118) e o setlist de fábrica da HX Stomp que vem com o Helix Native (cab duplo, cab antigo sozinho e amp com cab antigo; só consultado na máquina, nada dele vai para o repo). O formato na pedaleira saiu de blocos montados pelo `0x28` no edit buffer do preset 16 e lidos com `0x16`.
+
+- **FX Loop** (`HD2_FXLoop*`, modelos 141 a 146): no arquivo é `@type 7` com `@trails`, como um delay, mas na pedaleira é classe 9. Valores `{2 n, 3 n - 1, 4 [Send, Return, Mix, (gate do HXtra), trails]}`. Os presets 109, 110, 116 e 118 lidos da pedaleira (de antes do HXtra, só 4 valores) batem slot a slot com o que o app monta do `.hls` (o 116 só difere num Return editado depois).
+- **Looper** (`HD2_LooperOneSwitch`, `@type 6`, modelos 504 mono e 505 estéreo): o slot é do tipo 7 (chave 19), não 6, e o corpo é `{8 modelo, 9 22, 10 ligado, 7 {2 4, 3 4, 4 [Playback, Overdub, lowCut, highCut]}}`, sem chave 24. O `Helix.sym` lista mais seis parâmetros que a pedaleira não guarda.
+- **Cab antigo sozinho** (`HD2_Cab*` sem MicIr, `@type 2`): classe 15, valores `{2 6, 3 5, 4 [Distance, LowCut, HighCut, EarlyReflections, Level, mic]}`: o `@mic` do arquivo (inteiro, padrão 5) vai no fim, com a contagem da chave 3 uma a menos, como o trails.
+- **Amp com cab antigo** (`@type 3`): classe 18, chave 24 `{23 true, 25 amp, 26 cab}`, o cab na chave 12 no mesmo formato do cab sozinho, com o `@mic` do nó `cabN`.
+- **Cab duplo** (`@type 4`): o nó do bloco é o cab A (um `HD2_CabMicIr_*WithPan`) e aponta com `@cab` para o nó do cab B. Na pedaleira: classe 32, chave 24 `{23 true, 25 cab A, 26 cab B}`, chaves 11 e 12 com os 9 valores de cada metade (Mic inteiro, Position, Distance, Angle, LowCut, HighCut, Level, Pan, Delay; sem IrData).
+- **Recusados:** cab duplo de dois cabs antigos (existe em presets de fábrica da HX Stomp, mas o `0x28` com 25 e 26 = 66 foi recusado com -306, então o formato não foi visto) e amp com metade de cab duplo. O `@type 8` (3 Note Generator) também segue recusado.
+- **Escrita e releitura:** um preset de cada tipo (fábrica 22, 53 e 55, usuário 82 e 109), montado pelo app, foi gravado no edit buffer do preset 16 com `0x15` e lido de volta com `0x16`: todos os blocos voltaram iguais, o footswitch do looper também. Só o split e o join de presets sem caminho B voltam com a posição (chave 13) em 0, como já acontecia. Nada foi salvo; o preset 16 continuou "New Preset".
+- **Setlists:** o do usuário passa a importar os 126 presets; o de fábrica da HX Stomp importa 123 de 126 (ficam de fora dois cabs duplos de cabs antigos e um 3 Note Generator).
 
 ## Entrada, saída, snapshots e desfazer (testado numa HX Stomp, 2026-12-02)
 

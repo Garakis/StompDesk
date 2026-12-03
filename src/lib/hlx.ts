@@ -35,11 +35,15 @@ export function hlxModelName(m: ModelDef) {
   return m.base ?? m.symbol
 }
 
+/** Delay and reverb (class 8) and the FX Loop (class 9 on a unit, model 141 to 146) keep the trails after their knobs. */
+export const hasTrails = (engine: number | undefined, m: ModelDef) => engine === 8 || (engine === 9 && m.group === 'Send/Return')
+
 /** HX Edit's @type, from the slot's engine class (body key 9, see the protocol notes). */
 function blockType(engine: number | undefined, m: ModelDef) {
-  if (engine === 33) return 3           // amp with its cab
+  if (engine === 33 || engine === 18) return 3   // amp with its cab (18: a legacy cab)
+  if (engine === 32) return 4           // dual cab
   if (engine === 17 || m.group === 'Amp' || m.group === 'Preamp') return 1
-  if (engine === 8) return 7            // delay, reverb: the ones with trails
+  if (hasTrails(engine, m)) return 7   // delay, reverb (8) and FX Loop (9): the ones with trails
   if (m.symbol.startsWith('HD2_ImpulseResponse')) return 5
   if (m.group === 'Cab') return 2
   return 0
@@ -88,6 +92,17 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
     slots.forEach((index, position) => {
       const e = list[index]
       const body = get(e, 20)
+      if (get(e, 19) === 7 && body instanceof Map) {
+        // the looper: a slot of its own kind, {8 model, 9 22, 10 on, 7 knobs}
+        const m = cat.models[num(body.get(8)) ?? -1]
+        if (!m) { skipped.push(tr(`posição ${index}: looper fora do catálogo`, `position ${index}: looper not in the catalog`)); return }
+        const node: Obj = { '@model': hlxModelName(m), '@position': position, '@path': path, '@enabled': body.get(10) === true, '@type': 6, '@no_snapshot_bypass': noSnap(index), '@stereo': m.symbol.endsWith('Stereo') }
+        params(m, valuesOf(body.get(7)), node)
+        const key = `block${nb++}`
+        nodeOf.set(index, key)
+        dsp0[key] = node
+        return
+      }
       if (get(e, 19) !== 6 || !(body instanceof Map)) return
       const ref = body.get(24)
       const id = num(get(ref ?? null, 25))
@@ -100,7 +115,8 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
       if (m.variants && !ir) node['@stereo'] = m.symbol.endsWith('Stereo')
       if (ir) node['@uuid'] = text(body.get(27))
       const extra = params(m, valuesOf(body.get(11)), node)
-      if (engine === 8 && extra.length) node['@trails'] = plain(extra.shift()!)
+      if (hasTrails(engine, m) && extra.length) node['@trails'] = plain(extra.shift()!)
+      if (engine === 15 && extra.length) node['@mic'] = plain(extra.shift()!)     // legacy cab: the mic after its knobs
       // The edit buffer pads some models with zeros the stored preset doesn't keep; anything else is reported.
       const named = extra.filter(v => plain(v) !== 0 && plain(v) !== false)
       if (named.length) skipped.push(tr(`${m.name}: ${named.length} valor(es) sem nome no HX Edit`, `${m.name}: ${named.length} ${named.length === 1 ? 'value' : 'values'} with no name in HX Edit`))
@@ -115,7 +131,8 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
           const ck = `cab${nc++}`
           node['@cab'] = ck
           const cab: Obj = { '@model': hlxModelName(cm), '@enabled': true }
-          params(cm, valuesOf(body.get(12)), cab)
+          const cabExtra = params(cm, valuesOf(body.get(12)), cab)
+          if (engine === 18 && cabExtra.length) cab['@mic'] = plain(cabExtra[0])
           dsp0[ck] = cab
           cabOf.set(index, ck)
         }
@@ -163,7 +180,7 @@ export function toHlx(p: Preset, cat: Catalog, name: string, device = HX_STOMP_D
     if (!node) return null
     const e = get(list[block], 20)
     const ref = get(e, 24)
-    const m = cat.models[num(get(ref, sub ? 26 : 25)) ?? -1]
+    const m = cat.models[num(ref === undefined ? get(e, 8) : get(ref, sub ? 26 : 25)) ?? -1]   // the looper has no key 24
     const id = m?.params[param]?.id
     return id ? [node, id] : null
   }
