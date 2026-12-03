@@ -94,7 +94,7 @@ The app is static: Vercel builds from the repository with `vercel.json` (Vite, `
 
 `public/catalog.local.json` is Line 6 data and **must not go to the site**. It is in `.gitignore` and `.vercelignore`, and the build deletes it from `dist` even when it exists in the folder (the `drop-local-catalog` plugin in `vite.config.ts`). On the published site, each person loads the catalog from their own HX Edit through "Load from HX Edit…".
 
-The site uses Vercel Web Analytics (`@vercel/analytics`): page views only, with no cookies and nothing from the unit. It only counts once Analytics is turned on in the project on Vercel.
+The site uses Vercel Web Analytics (`@vercel/analytics`) and Speed Insights (`@vercel/speed-insights`): page views and load timings only, with no cookies and nothing from the unit. They only count once each is turned on in the project on Vercel.
 
 If the published address changes, update `publishedOrigins` in `helper/stomp-meter/main.swift`.
 

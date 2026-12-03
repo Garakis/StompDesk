@@ -90,7 +90,7 @@ Use Chrome ou Edge no desktop (WebUSB). Feche o HX Edit antes de conectar: só u
 
 O app é estático: o Vercel builda a partir do repositório com o `vercel.json` (Vite, `npm ci`, `npm run build`, saída em `dist`). WebUSB pede HTTPS, que o Vercel já dá.
 
-O site usa o Web Analytics do Vercel (`@vercel/analytics`): só visitas, sem cookies e sem nada da pedaleira. Ele só conta depois de ligar o Analytics no projeto, no painel do Vercel.
+O site usa o Web Analytics e o Speed Insights do Vercel (`@vercel/analytics` e `@vercel/speed-insights`): só visitas e tempos de carregamento, sem cookies e sem nada da pedaleira. Cada um só conta depois de ligado no projeto, no painel do Vercel.
 
 O `public/catalog.local.json` é dado da Line 6 e **não pode ir para o site**. Ele está no `.gitignore` e no `.vercelignore`, e o build o apaga de `dist` mesmo quando ele existe na pasta (plugin `drop-local-catalog` no `vite.config.ts`). No site publicado, cada pessoa carrega o catálogo do próprio HX Edit pelo "Carregar do HX Edit…".
 
