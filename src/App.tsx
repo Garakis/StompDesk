@@ -32,7 +32,7 @@ import { Icon, type IconName } from './ui/Icon'
 import { ask, contextMenu, MenuButton, OverlayHost, toast, type MenuItem } from './ui/overlay'
 import { tr, useLang, setLang, getLang } from './i18n'
 import { Library } from './components/Library'
-import { Chain } from './components/Chain'
+import { Chain, MAX_BLOCKS } from './components/Chain'
 import { CaptureMeter, MeterStrip } from './components/Meters'
 import { HXTRA_PROBE_ID, NAM_KNOB, parseCapture, realName, withHxtra, type Capture } from './lib/hxtra'
 import { namInputDb } from './lib/catalog'
@@ -335,28 +335,46 @@ function Editor({ dev }: { dev: HxDevice }) {
     updateFavorites([...favorites, favoriteFrom(b, name)])
     setNote(tr(`"${name.trim() || 'Favorito'}" salvo nos favoritos deste navegador.`, `"${name.trim() || 'Favorite'}" saved to this browser's favorites.`))
   }
-  const pickFavorite = (f: Favorite) => {
-    const target = picking
-    setPicking(null)
-    if (!target) return
+  /** Put a block kept with its knobs (a favorite or a copied block) into a slot, empty or not. */
+  const insertBlock = (index: number, f: Favorite) =>
     task(tr(`Inserindo ${f.name}…`, `Inserting ${f.name}…`), async () => {
       await flush.current()
       quietUntil.current = Date.now() + 3000
-      const entry = await dev.setModel(target.index, f.model, catDefaults(catalog?.models[f.model]), f.cab,
+      const entry = await dev.setModel(index, f.model, catDefaults(catalog?.models[f.model]), f.cab,
         f.cab !== undefined ? catDefaults(catalog?.models[f.cab]) : undefined)
       // the unit builds it with default knobs: the favorite's own go back one by one (0x1e)
-      await adopt(target.index, entry, unpackValues(f.params), f.cab !== undefined ? unpackValues(f.cabParams) : undefined)
+      await adopt(index, entry, unpackValues(f.params), f.cab !== undefined ? unpackValues(f.cabParams) : undefined)
       const p = presetRef.current
       if (p && !f.enabled) {
-        await dev.setEnabled(target.index, false).catch(() => {})
-        setEnabled(p, target.index, false)
+        await dev.setEnabled(index, false).catch(() => {})
+        setEnabled(p, index, false)
         const copy = { ...p }
         presetRef.current = copy
         setPreset(copy)
       }
-      setSel(target.index)
+      setSel(index)
     })
+  const pickFavorite = (f: Favorite) => {
+    const target = picking
+    setPicking(null)
+    if (target) insertBlock(target.index, f)
   }
+
+  // Copy and paste of blocks, as HX Edit's: the copy keeps the model, the cab of an amp+cab block,
+  // the knobs and the bypass, and stays while other presets are loaded, so a block goes from one
+  // preset to another. Pasting over a block replaces it; pasting into an empty slot adds it.
+  const [blockClip, setBlockClip] = useState<Favorite | null>(null)
+  const copyBlockClip = (b: Block) => {
+    if (b.empty || b.looper) return
+    const name = labels.label(b.modelId)
+    setBlockClip(favoriteFrom(b, name))
+    setNote(tr(`Bloco "${name}" copiado. Cole em outro slot ou em outro preset (⌘V ou botão direito).`, `Block "${name}" copied. Paste it into another slot or another preset (⌘V or right-click).`))
+  }
+  const canPasteBlock = (b: Block) => {
+    if (!blockClip || !catalog || busy || b.looper) return false
+    return !b.empty || blocks.filter(x => !x.empty).length < MAX_BLOCKS
+  }
+  const pasteBlockClip = (b: Block) => { if (blockClip && canPasteBlock(b)) insertBlock(b.index, blockClip) }
   const renameFavorite = async (f: Favorite) => {
     const name = (await ask.prompt({ title: tr('Renomear favorito', 'Rename favorite'), value: f.name, maxLength: 40, confirm: tr('Renomear', 'Rename') }))?.trim()
     if (name) updateFavorites(favorites.map(x => (x.id === f.id ? { ...x, name } : x)))
@@ -422,11 +440,17 @@ function Editor({ dev }: { dev: HxDevice }) {
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
+      const k = e.key.toLowerCase()
+      if (!(e.metaKey || e.ctrlKey) || !['z', 'c', 'v'].includes(k)) return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      if (k === 'z') { e.preventDefault(); stepHistory(!e.shiftKey); return }
+      // ⌘C / ⌘V on the selected block, unless the user is copying text off the page
+      if (e.shiftKey || !selected || window.getSelection()?.toString()) return
+      if (document.querySelector('.modal-bg, .dialog')) return
       e.preventDefault()
-      stepHistory(!e.shiftKey)
+      if (k === 'c') copyBlockClip(selected)
+      else pasteBlockClip(selected)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -879,6 +903,9 @@ function Editor({ dev }: { dev: HxDevice }) {
     { label: b.enabled ? tr('Desligar', 'Turn off') : tr('Ligar', 'Turn on'), icon: 'power', hint: tr('duplo clique', 'double-click'), onSelect: () => toggleBlock(b) },
     { label: tr('Trocar modelo…', 'Change model…'), icon: 'swap', onSelect: () => setPicking({ index: b.index, current: b.modelId, cab: b.paired ? b.cabId : undefined }), disabled: !catalog || b.looper },
     { label: tr('Salvar nos favoritos…', 'Save to favorites…'), icon: 'star', onSelect: () => saveFavorite(b), disabled: b.looper },
+    { sep: true },
+    { label: tr('Copiar bloco', 'Copy block'), icon: 'copy', hint: '⌘C', onSelect: () => copyBlockClip(b), disabled: b.looper },
+    { label: blockClip ? tr(`Colar ${blockClip.name} por cima`, `Paste ${blockClip.name} over it`) : tr('Colar bloco por cima', 'Paste block over it'), icon: 'paste', hint: '⌘V', onSelect: () => pasteBlockClip(b), disabled: !canPasteBlock(b) },
     ...(preset && inSnapshots(preset, b.index) !== undefined ? [{
       label: tr('Liga/desliga pelos snapshots', 'Bypass follows snapshots'), icon: (inSnapshots(preset, b.index) ? 'check' : 'x') as IconName,
       hint: inSnapshots(preset, b.index) ? tr('sim', 'yes') : tr('não', 'no'),
@@ -952,7 +979,11 @@ function Editor({ dev }: { dev: HxDevice }) {
           group={id => (id !== undefined ? catalog?.models[id]?.group : undefined)}
           symbol={id => (id !== undefined ? catalog?.models[id]?.symbol : undefined)}
           onToggle={toggleBlock} menuFor={demo ? undefined : blockMenu}
-          onAdd={catalog ? b => setPicking({ index: b.index }) : undefined} />
+          onAdd={catalog ? b => setPicking({ index: b.index }) : undefined}
+          emptyMenu={!catalog ? undefined : b => [
+            { label: tr('Adicionar bloco…', 'Add block…'), icon: 'plus', onSelect: () => setPicking({ index: b.index }), disabled: blocks.filter(x => !x.empty).length >= MAX_BLOCKS },
+            { label: blockClip ? tr(`Colar ${blockClip.name}`, `Paste ${blockClip.name}`) : tr('Colar bloco', 'Paste block'), icon: 'paste', hint: '⌘V', onSelect: () => pasteBlockClip(b), disabled: !canPasteBlock(b) },
+          ]} />
 
         <div className="panel">
           <div className="panel-tabs" role="tablist">

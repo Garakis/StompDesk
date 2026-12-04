@@ -21,13 +21,15 @@ export const MAX_BLOCKS = 8
  * path B is in use it leaves path A at the split dot and comes back at the join dot. Each row has
  * its own 8 positions, up to 8 blocks in all. Click a block or a dot to edit it; drag a block to move it.
  */
-export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, onAdd, label, color, group, symbol, menuFor }: {
+export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, onAdd, label, color, group, symbol, menuFor, emptyMenu }: {
   blocks: Block[]; split?: Junction; join?: Junction; sel: ChainSel
   onSelect: (s: ChainSel) => void; onMove: (from: number, to: number) => void
   onToggle: (b: Block) => void; onAdd?: (b: Block) => void
   label: (id?: number) => string; color: (id?: number) => string | undefined; group: (id?: number) => string | undefined
   symbol: (id?: number) => string | undefined
   menuFor?: (b: Block) => MenuItem[]
+  /** Right-click on an empty slot: add a block, paste a copied one. */
+  emptyMenu?: (b: Block) => MenuItem[]
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(900)
@@ -72,6 +74,7 @@ export function Chain({ blocks, split, join, sel, onSelect, onMove, onToggle, on
           onDragOver={e => { if (canDrop) e.preventDefault() }}
           onDrop={() => { if (drag !== null && canDrop) onMove(drag, b.index); setDrag(null) }}
           onClick={() => onAdd && !full && onAdd(b)}
+          onContextMenu={emptyMenu ? e => contextMenu(e, emptyMenu(b), `e${b.index}`) : undefined}
           title={full ? tr(`Já são ${MAX_BLOCKS} blocos, o máximo da HX Stomp`, `Already ${MAX_BLOCKS} blocks, the HX Stomp maximum`) : onAdd ? tr(`Adicionar bloco em ${b.path ? 'B' : 'A'}${b.slot + 1}`, `Add block at ${b.path ? 'B' : 'A'}${b.slot + 1}`) : ''}>
           {onAdd && !full && <Icon name="plus" />}
         </div>
