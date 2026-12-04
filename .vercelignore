@@ -1,5 +1,3 @@
-# Dados da Line 6 (gerados do HX Edit instalado): nunca publicar.
-public/catalog.local.json
 dist
 node_modules
 tsconfig.tsbuildinfo

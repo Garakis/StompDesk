@@ -1,5 +1,5 @@
 // Copies the model data StompDesk needs out of your own HX Edit install into
-// public/catalog.local.json (gitignored: it is Line 6's data, never commit or publish it).
+// public/catalog.json, which goes with the site so it works without loading anything.
 //   node scripts/import-catalog.mjs ["/Applications/Line6/HX Edit.app"]
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,5 +15,5 @@ for (const f of readdirSync(res)) {
   if (f === 'Helix.sym' || f === 'HX_ModelCatalog.json' || f.endsWith('.models')) files[f] = readFileSync(join(res, f), 'utf8')
 }
 const version = (readFileSync(join(app, 'Contents', 'Info.plist'), 'utf8').match(/CFBundleShortVersionString<\/key>\s*<string>([^<]+)/) || [])[1]
-writeFileSync('public/catalog.local.json', JSON.stringify({ source: `HX Edit ${version ?? ''}`.trim(), files }))
-console.log(`ok: ${Object.keys(files).length} arquivos do HX Edit ${version ?? ''} -> public/catalog.local.json`)
+writeFileSync('public/catalog.json', JSON.stringify({ source: `HX Edit ${version ?? ''}`.trim(), files }))
+console.log(`ok: ${Object.keys(files).length} arquivos do HX Edit ${version ?? ''} -> public/catalog.json`)

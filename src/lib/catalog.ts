@@ -1,6 +1,6 @@
 // Model names, categories and knob definitions, read from the user's own HX Edit install.
 // Nothing of Line 6's is bundled: the user points the app at HX Edit's Resources folder
-// (or scripts/import-catalog.mjs builds public/catalog.local.json from it).
+// (or scripts/import-catalog.mjs builds public/catalog.json from it, which the site ships).
 //
 // What the files hold (HX Edit 3.82, checked):
 //   Helix.sym          JSON array; the index of each entry IS the model number the unit puts in a
@@ -142,7 +142,7 @@ export function clearCatalog() { localStorage.removeItem(KEY) }
 /** The catalog scripts/import-catalog.mjs wrote, when running locally. */
 export async function fetchLocalCatalog(): Promise<Catalog | null> {
   try {
-    const r = await fetch('/catalog.local.json', { cache: 'no-store' })
+    const r = await fetch('/catalog.json', { cache: 'no-store' })
     if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return null
     const j = await r.json()
     return buildCatalog(j.files, j.source)

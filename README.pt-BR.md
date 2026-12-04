@@ -68,10 +68,10 @@ Compila com o `swiftc` das Command Line Tools e roda. Na primeira vez o macOS pe
 
 ## Catálogo de modelos
 
-Os nomes e definições são dados da Line 6 e **não vêm neste repositório**. O app lê do HX Edit instalado:
+Os nomes e definições vêm do HX Edit. O `public/catalog.json` está no repositório e vai junto com o site, então o app carrega sozinho, local e no Vercel, sem instalar nem escolher nada:
 
-- Rodando local: `node scripts/import-catalog.mjs` gera `public/catalog.local.json` (no `.gitignore`), e o app carrega sozinho.
-- Ou, na tela do editor, "Carregar do HX Edit…" e escolha a pasta `HX Edit.app/Contents/Resources`.
+- Para atualizar depois de um HX Edit novo: `node scripts/import-catalog.mjs` regrava o `public/catalog.json` a partir do HX Edit instalado; faça commit dele.
+- Ou, na tela do editor, "Carregar do HX Edit…" e escolha a pasta `HX Edit.app/Contents/Resources` (fica guardado naquele navegador).
 
 ## Aba em segundo plano
 
@@ -93,7 +93,7 @@ O app é estático: o Vercel builda a partir do repositório com o `vercel.json`
 
 O site usa o Web Analytics e o Speed Insights do Vercel (`@vercel/analytics` e `@vercel/speed-insights`): só visitas e tempos de carregamento, sem cookies e sem nada da pedaleira. Cada um só conta depois de ligado no projeto, no painel do Vercel.
 
-O `public/catalog.local.json` é dado da Line 6 e **não pode ir para o site**. Ele está no `.gitignore` e no `.vercelignore`, e o build o apaga de `dist` mesmo quando ele existe na pasta (plugin `drop-local-catalog` no `vite.config.ts`). No site publicado, cada pessoa carrega o catálogo do próprio HX Edit pelo "Carregar do HX Edit…".
+O `public/catalog.json` é publicado junto com o site, então o editor mostra os nomes dos modelos e funciona sem carregar o catálogo.
 
 Se o endereço publicado mudar, atualize `publishedOrigins` em `helper/stomp-meter/main.swift`.
 
@@ -121,4 +121,4 @@ Na pedaleira, o item **Testes na pedaleira** roda uma bateria no aparelho conect
 
 ## Licença
 
-GPL-3.0 (veja [LICENSE](LICENSE)), a mesma do HXtra, de onde vem parte do protocolo. Não usa código da Line 6; o catálogo de modelos é lido do HX Edit instalado na sua máquina e não vai no repositório.
+GPL-3.0 (veja [LICENSE](LICENSE)), a mesma do HXtra, de onde vem parte do protocolo. Não usa código da Line 6. O catálogo de modelos em `public/catalog.json` é dado da Line 6, lido do HX Edit.

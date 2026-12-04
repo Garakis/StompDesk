@@ -1,6 +1,5 @@
 node_modules
 dist
-public/catalog.local.json
 tsconfig.tsbuildinfo
 .DS_Store
 helper/stomp-meter/stomp-meter

@@ -70,10 +70,10 @@ It compiles with the `swiftc` from the Command Line Tools and runs. The first ti
 
 ## Model catalog
 
-The names and definitions are Line 6 data and **are not in this repository**. The app reads them from the installed HX Edit:
+The names and definitions come from HX Edit. `public/catalog.json` is in the repository and goes with the site, so the app loads it on its own, locally and on Vercel, with nothing to install or pick:
 
-- Running locally: `node scripts/import-catalog.mjs` generates `public/catalog.local.json` (in `.gitignore`), and the app loads it on its own.
-- Or, on the editor screen, "Load from HX Edit…" and pick the `HX Edit.app/Contents/Resources` folder.
+- To update it after a new HX Edit: `node scripts/import-catalog.mjs` rewrites `public/catalog.json` from the installed HX Edit; commit it.
+- Or, on the editor screen, "Load from HX Edit…" and pick the `HX Edit.app/Contents/Resources` folder (kept in that browser).
 
 ## Background tab
 
@@ -93,7 +93,7 @@ Use Chrome or Edge on desktop (WebUSB). Close HX Edit before connecting: only on
 
 The app is static: Vercel builds from the repository with `vercel.json` (Vite, `npm ci`, `npm run build`, output in `dist`). WebUSB requires HTTPS, which Vercel already provides.
 
-`public/catalog.local.json` is Line 6 data and **must not go to the site**. It is in `.gitignore` and `.vercelignore`, and the build deletes it from `dist` even when it exists in the folder (the `drop-local-catalog` plugin in `vite.config.ts`). On the published site, each person loads the catalog from their own HX Edit through "Load from HX Edit…".
+`public/catalog.json` is published with the site, so the editor shows model names and works without loading the catalog.
 
 The site uses Vercel Web Analytics (`@vercel/analytics`) and Speed Insights (`@vercel/speed-insights`): page views and load timings only, with no cookies and nothing from the unit. They only count once each is turned on in the project on Vercel.
 
@@ -123,4 +123,4 @@ On the unit, the **Hardware tests** item runs a suite on the connected device ([
 
 ## License
 
-GPL-3.0 (see [LICENSE](LICENSE)), the same as HXtra, where part of the protocol comes from. It uses no Line 6 code; the model catalog is read from the HX Edit installed on your machine and is not in the repository.
+GPL-3.0 (see [LICENSE](LICENSE)), the same as HXtra, where part of the protocol comes from. It uses no Line 6 code. The model catalog in `public/catalog.json` is Line 6 data, read from HX Edit.
